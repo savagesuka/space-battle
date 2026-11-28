@@ -140,8 +140,7 @@ public static class AdapterGenerator
 
     private static void EmitGetter(ILGenerator il, Type propertyType, string dependencyKey, FieldInfo itemField)
     {
-        var resolveMethod = typeof(Ioc).GetMethods()
-            .First(m => m.Name == "Resolve" && m.IsGenericMethodDefinition)
+        var resolveMethod = typeof(Ioc).GetMethod("Resolve")!
             .MakeGenericMethod(propertyType);
 
         il.Emit(OpCodes.Ldstr, dependencyKey);
@@ -158,8 +157,7 @@ public static class AdapterGenerator
 
     private static void EmitSetter(ILGenerator il, Type propertyType, string dependencyKey, FieldInfo itemField)
     {
-        var resolveMethod = typeof(Ioc).GetMethods()
-            .First(m => m.Name == "Resolve" && m.IsGenericMethodDefinition)
+        var resolveMethod = typeof(Ioc).GetMethod("Resolve")!
             .MakeGenericMethod(typeof(ICommand));
 
         il.Emit(OpCodes.Ldstr, $"{dependencyKey}.Set");
