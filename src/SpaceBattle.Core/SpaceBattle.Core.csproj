@@ -2,6 +2,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SpaceBattle.Contracts\SpaceBattle.Contracts.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Adapters\Templates\*.txt" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -1,0 +1,5 @@
+            set
+            {
+                var cmd = Ioc.Resolve<ICommand>("{{DEPENDENCY_KEY}}.Set", _item, value);
+                cmd.Execute();
+            }

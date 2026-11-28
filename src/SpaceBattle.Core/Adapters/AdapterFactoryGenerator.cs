@@ -1,7 +1,4 @@
 using System.Collections.Concurrent;
-using System.Reflection;
-using System.Reflection.Emit;
-using SpaceBattle;
 
 namespace SpaceBattle.Core;
 
@@ -9,15 +6,6 @@ public static class AdapterFactoryGenerator
 {
     private static readonly ConcurrentDictionary<Type, Type> _factoryTypes = new();
     private static readonly object _buildLock = new();
-    private static readonly AssemblyBuilder _assemblyBuilder;
-    private static readonly ModuleBuilder _moduleBuilder;
-
-    static AdapterFactoryGenerator()
-    {
-        var assemblyName = new AssemblyName("SpaceBattle.GeneratedAdapterFactories");
-        _assemblyBuilder = AssemblyBuilder.DefineDynamicAssembly(assemblyName, AssemblyBuilderAccess.Run);
-        _moduleBuilder = _assemblyBuilder.DefineDynamicModule("AdapterFactoriesModule");
-    }
 
     public static Type GenerateFactory(Type interfaceType)
     {
@@ -38,7 +26,7 @@ public static class AdapterFactoryGenerator
                 return cachedType;
             }
 
-            var type = BuildFactoryType(interfaceType);
+            var type = AdapterTemplateCompiler.GetFactoryType(interfaceType);
             _factoryTypes[interfaceType] = type;
             return type;
         }
@@ -54,34 +42,5 @@ public static class AdapterFactoryGenerator
     {
         var factoryType = GenerateFactory(interfaceType);
         return Activator.CreateInstance(factoryType)!;
-    }
-
-    private static Type BuildFactoryType(Type interfaceType)
-    {
-        var adapterType = AdapterGenerator.GenerateAdapter(interfaceType);
-        var factoryInterface = typeof(IAdapterFactory<>).MakeGenericType(interfaceType);
-
-        var typeName = $"{interfaceType.Name}AdapterFactory";
-        var typeBuilder = _moduleBuilder.DefineType(
-            typeName,
-            TypeAttributes.Public | TypeAttributes.Class,
-            typeof(object),
-            new[] { factoryInterface });
-
-        var createMethod = factoryInterface.GetMethod("Create")!;
-        var methodBuilder = typeBuilder.DefineMethod(
-            "Create",
-            MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.HideBySig,
-            interfaceType,
-            new[] { typeof(IGameItem) });
-
-        var il = methodBuilder.GetILGenerator();
-        il.Emit(OpCodes.Ldarg_1);
-        il.Emit(OpCodes.Newobj, adapterType.GetConstructor(new[] { typeof(IGameItem) })!);
-        il.Emit(OpCodes.Ret);
-
-        typeBuilder.DefineMethodOverride(methodBuilder, createMethod);
-
-        return typeBuilder.CreateTypeInfo()!.AsType();
     }
 }

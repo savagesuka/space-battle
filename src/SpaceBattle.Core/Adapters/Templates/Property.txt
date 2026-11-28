@@ -1,0 +1,5 @@
+        public {{PROPERTY_TYPE}} {{PROPERTY_NAME}}
+        {
+            get => Ioc.Resolve<{{PROPERTY_TYPE}}>("{{DEPENDENCY_KEY}}", _item);
+{{SETTER}}
+        }
