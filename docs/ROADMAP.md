@@ -12,8 +12,8 @@
 | 1.6 | Регистрация адаптеров и фабрик в IoC | ✅ Готово | `RegisterIoCDependencyAdapterFactory.cs`, `RegisterIoCDependencyGameProperties.cs`, `RegisterIoCDependencyGameCommands.cs` | Автоматическая регистрация по интерфейсу |
 | 1.7 | Базовые игровые команды | ✅ Готово | `MoveCommand`, `RotateCommand`, `BurnFuelCommand` | Через адаптеры и scopes |
 | 1.8 | Правила игры через конфиг-макрокоманды | ✅ Готово | `MacroCommandFactory`, `RegisterIoCDependencyMacroCommandFactory` | `ДвигатьсяПоПрямой` = BurnFuel + Move |
-| 1.9 | Тесты xUnit на первый этап | ✅ Готово | `tests/SpaceBattle.Tests/...` | 22 теста пройдены |
-| 1.10 | Подготовка к передаче второму разработчику | 🔄 В процессе | `docs/HANDOFF.md` или комментарии в ROADMAP | Чёткие интерфейсы для этапа 2 |
+| 1.9 | Тесты xUnit на первый этап | ✅ Готово | `tests/SpaceBattle.Tests/...` | 45 тестов пройдено, покрытие 100% |
+| 1.10 | Подготовка к передаче второму разработчику | ✅ Готово | `docs/HANDOFF.md`, `docs/ROADMAP.md` | Чёткие интерфейсы для этапа 2 |
 
 ## Этап 2 — Сервер и очередь (пока не начат)
 
