@@ -5,15 +5,15 @@
 | # | Задача | Статус | Изменённые/добавленные файлы | Примечание |
 |---|--------|--------|------------------------------|------------|
 | 1.1 | Создать новый репозиторий и перенести фундамент urban-chainsaw (task20) | ✅ Готово | Все файлы solution, README, docs | Структура решения разбита на 4 проекта + тесты |
-| 1.2 | Расширить IoC поддержкой Scopes | 🔄 В процессе | `src/SpaceBattle.Core/IoC/Scope.cs`, `InSeparateScopeCommand.cs`, обновление `IoC.cs` | Иерархические scopes, `Scopes.Current` |
-| 1.3 | Ввести `IGameItem` и `GameItem` | 🔄 В процессе | `src/SpaceBattle.Contracts/IGameItem.cs`, `src/SpaceBattle.Game/GameItem.cs` | Хранилище свойств объекта |
-| 1.4 | Реализовать runtime кодогенерацию адаптеров | 🔄 В процессе | `src/SpaceBattle.Core/Adapters/AdapterGenerator.cs` | Reflection.Emit |
-| 1.5 | Реализовать фабрики адаптеров | 🔄 В процессе | `src/SpaceBattle.Core/Adapters/AdapterFactoryGenerator.cs`, `IAdapterFactory<T>` | Генерация фабрик под каждый адаптер |
-| 1.6 | Регистрация адаптеров и фабрик в IoC | 🔄 В процессе | `RegisterIoCDependency...` классы | Автоматическая регистрация по интерфейсу |
-| 1.7 | Базовые игровые команды | 🔄 В процессе | `MoveCommand`, `RotateCommand`, `BurnFuelCommand` | Через адаптеры и scopes |
-| 1.8 | Правила игры через конфиг-макрокоманды | 🔄 В процессе | `MacroCommandFactory`, `*.config` зависимости | `ДвигатьсяПоПрямой` = Move + BurnFuel |
-| 1.9 | Тесты xUnit на первый этап | 🔄 В процессе | `tests/SpaceBattle.Tests/...` | Адаптеры, фабрики, scopes, макрокоманды |
-| 1.10 | Подготовка к передаче второму разработчику | ⏳ Ожидает | `docs/HANDOFF.md` или комментарии в ROADMAP | Чёткие интерфейсы для этапа 2 |
+| 1.2 | Расширить IoC поддержкой Scopes | ✅ Готово | `src/SpaceBattle.Core/IoC/IocScope.cs`, `InSeparateScopeCommand.cs`, обновление `IoC.cs` | Иерархические scopes, `Scopes.Current` |
+| 1.3 | Ввести `IGameItem` и `GameItem` | ✅ Готово | `src/SpaceBattle.Contracts/IGameItem.cs`, `src/SpaceBattle.Game/GameItem.cs` | Хранилище свойств объекта |
+| 1.4 | Реализовать runtime кодогенерацию адаптеров | ✅ Готово | `src/SpaceBattle.Core/Adapters/AdapterGenerator.cs` | Reflection.Emit |
+| 1.5 | Реализовать фабрики адаптеров | ✅ Готово | `src/SpaceBattle.Core/Adapters/AdapterFactoryGenerator.cs`, `IAdapterFactory<T>` | Генерация фабрик под каждый адаптер |
+| 1.6 | Регистрация адаптеров и фабрик в IoC | ✅ Готово | `RegisterIoCDependencyAdapterFactory.cs`, `RegisterIoCDependencyGameProperties.cs`, `RegisterIoCDependencyGameCommands.cs` | Автоматическая регистрация по интерфейсу |
+| 1.7 | Базовые игровые команды | ✅ Готово | `MoveCommand`, `RotateCommand`, `BurnFuelCommand` | Через адаптеры и scopes |
+| 1.8 | Правила игры через конфиг-макрокоманды | ✅ Готово | `MacroCommandFactory`, `RegisterIoCDependencyMacroCommandFactory` | `ДвигатьсяПоПрямой` = BurnFuel + Move |
+| 1.9 | Тесты xUnit на первый этап | ✅ Готово | `tests/SpaceBattle.Tests/...` | 45 тестов пройдено, покрытие 100% |
+| 1.10 | Подготовка к передаче второму разработчику | ✅ Готово | `docs/HANDOFF.md`, `docs/ROADMAP.md` | Чёткие интерфейсы для этапа 2 |
 
 ## Этап 2 — Сервер и очередь (пока не начат)
 
