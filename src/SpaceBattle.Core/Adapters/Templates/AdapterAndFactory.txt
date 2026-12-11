@@ -1,0 +1,26 @@
+using System;
+using SpaceBattle;
+using SpaceBattle.Core;
+
+namespace SpaceBattle.GeneratedAdapters
+{
+    public class {{ADAPTER_TYPE_NAME}} : {{INTERFACE_FULL_NAME}}
+    {
+        private readonly IGameItem _item;
+
+        public {{ADAPTER_TYPE_NAME}}(IGameItem item)
+        {
+            _item = item;
+        }
+
+{{PROPERTIES}}
+    }
+
+    public class {{FACTORY_TYPE_NAME}} : IAdapterFactory<{{INTERFACE_FULL_NAME}}>
+    {
+        public {{INTERFACE_FULL_NAME}} Create(IGameItem item)
+        {
+            return new {{ADAPTER_TYPE_NAME}}(item);
+        }
+    }
+}
