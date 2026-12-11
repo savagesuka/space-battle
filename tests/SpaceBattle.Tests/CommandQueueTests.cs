@@ -1,0 +1,88 @@
+using SpaceBattle;
+using SpaceBattle.Core;
+using SpaceBattle.Server;
+using Xunit;
+
+namespace SpaceBattle.Tests;
+
+public class CommandQueueTests
+{
+    [Fact]
+    public void Receive_IncreasesCount_TryTake_DequeuesCommand()
+    {
+        var queue = new CommandQueue();
+        var command = new ActionCommand(() => { });
+
+        queue.Receive(command);
+
+        Assert.Equal(1, queue.Count);
+        Assert.True(queue.TryTake(out var taken));
+        Assert.Same(command, taken);
+        Assert.Equal(0, queue.Count);
+    }
+
+    [Fact]
+    public void TryTake_OnEmptyQueue_ReturnsFalse()
+    {
+        var queue = new CommandQueue();
+
+        Assert.False(queue.TryTake(out var taken));
+        Assert.Null(taken);
+        Assert.Equal(0, queue.Count);
+    }
+
+    [Fact]
+    public void Remove_RemovesCommandFromQueue()
+    {
+        var queue = new CommandQueue();
+        var first = new ActionCommand(() => { });
+        var second = new ActionCommand(() => { });
+
+        queue.Receive(first);
+        queue.Receive(second);
+        queue.Remove(second);
+
+        Assert.True(queue.TryTake(out var taken));
+        Assert.Same(first, taken);
+        Assert.False(queue.TryTake(out _));
+    }
+
+    [Fact]
+    public void Receive_SameCommandTwice_TakesItOnce()
+    {
+        var queue = new CommandQueue();
+        var command = new ActionCommand(() => { });
+
+        queue.Receive(command);
+        queue.Receive(command);
+
+        Assert.True(queue.TryTake(out var taken));
+        Assert.Same(command, taken);
+        Assert.False(queue.TryTake(out _));
+    }
+
+    [Fact]
+    public void Queue_IsThreadSafe_UnderConcurrentReceive()
+    {
+        var queue = new CommandQueue();
+        const int producerCount = 4;
+        const int commandsPerProducer = 100;
+
+        Parallel.For(0, producerCount, _ =>
+        {
+            for (var i = 0; i < commandsPerProducer; i++)
+            {
+                queue.Receive(new ActionCommand(() => { }));
+            }
+        });
+
+        var takenCount = 0;
+        while (queue.TryTake(out _))
+        {
+            takenCount++;
+        }
+
+        Assert.Equal(producerCount * commandsPerProducer, takenCount);
+        Assert.Equal(0, queue.Count);
+    }
+}
