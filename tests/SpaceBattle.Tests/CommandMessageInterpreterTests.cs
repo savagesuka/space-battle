@@ -32,7 +32,7 @@ public class CommandMessageInterpreterTests
             ).Execute();
 
             var queue = new CommandQueue();
-            var interpreter = new CommandMessageInterpreter(queue);
+            var interpreter = new CommandMessageInterpreter(queue, new GameManager());
             var message = CommandMessageSerializer.TryParse("{\"command\":\"InterpreterTests.Command\",\"args\":[7]}")!;
 
             interpreter.Interpret(message);
@@ -50,6 +50,54 @@ public class CommandMessageInterpreterTests
     }
 
     [Fact]
+    public void Interpret_WithGameId_CreatesGame_AndRunsCommandInItsScope()
+    {
+        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
+        var child = Ioc.Resolve<IocScope>("Scopes.New");
+        Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
+
+        try
+        {
+            object[]? receivedArgs = null;
+            IocScope? executedScope = null;
+
+            Ioc.Resolve<ICommand>(
+                "IoC.Register",
+                "InterpreterTests.GameCommand",
+                (Func<object[], object>)(args =>
+                {
+                    receivedArgs = args;
+                    return new ActionCommand(() => executedScope = Ioc.Resolve<IocScope>("Scopes.Current"));
+                })
+            ).Execute();
+
+            var queue = new CommandQueue();
+            var manager = new GameManager();
+            var interpreter = new CommandMessageInterpreter(queue, manager);
+            var message = CommandMessageSerializer.TryParse(
+                "{\"command\":\"InterpreterTests.GameCommand\",\"gameId\":\"g1\",\"args\":[5]}")!;
+
+            interpreter.Interpret(message);
+
+            Assert.True(queue.TryTake(out var sent));
+            sent.Execute();
+
+            var game = Assert.Single(manager.Games);
+            Assert.Equal("g1", game.Id);
+            Assert.Same(game.GameItem, receivedArgs![0]);
+            Assert.Equal(5L, receivedArgs[1]);
+            Assert.Same(game.Scope, executedScope);
+            Assert.Same(game.Scope, Ioc.Resolve<IocScope>("Scopes.Current"));
+            game.Dispose();
+            Assert.Same(child, Ioc.Resolve<IocScope>("Scopes.Current"));
+        }
+        finally
+        {
+            Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
+        }
+    }
+
+    [Fact]
     public void Interpret_UnknownCommand_Throws()
     {
         var parent = Ioc.Resolve<IocScope>("Scopes.Current");
@@ -58,7 +106,7 @@ public class CommandMessageInterpreterTests
 
         try
         {
-            var interpreter = new CommandMessageInterpreter(new CommandQueue());
+            var interpreter = new CommandMessageInterpreter(new CommandQueue(), new GameManager());
             var message = CommandMessageSerializer.TryParse("{\"command\":\"InterpreterTests.Unknown\"}")!;
 
             Assert.Throws<InvalidOperationException>(() => interpreter.Interpret(message));

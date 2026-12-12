@@ -7,15 +7,29 @@ namespace SpaceBattle.Server.Serialization;
 public class CommandMessageInterpreter
 {
     private readonly ICommandReceiver _receiver;
+    private readonly GameManager _games;
 
-    public CommandMessageInterpreter(ICommandReceiver receiver)
+    public CommandMessageInterpreter(ICommandReceiver receiver, GameManager games)
     {
         _receiver = receiver;
+        _games = games;
     }
 
     public void Interpret(CommandMessage message)
     {
-        var command = Ioc.Resolve<ICommand>(message.Command, ConvertArgs(message.Args));
+        var args = ConvertArgs(message.Args);
+        ICommand command;
+
+        if (message.GameId != null)
+        {
+            var game = _games.GetOrCreate(message.GameId);
+            command = game.InScope(Ioc.Resolve<ICommand>(message.Command, [game.GameItem, .. args]));
+        }
+        else
+        {
+            command = Ioc.Resolve<ICommand>(message.Command, args);
+        }
+
         new SendCommand(command, _receiver).Execute();
     }
 

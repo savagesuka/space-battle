@@ -6,4 +6,5 @@ public interface IGameItem
     void SetValue(string key, object value);
     bool HasValue(string key);
     void RemoveValue(string key);
+    IReadOnlyDictionary<string, object> Snapshot();
 }

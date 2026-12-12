@@ -171,6 +171,7 @@ public class WebSocketEndpointTests
             object[]? receivedArgs = null;
 
             new RegisterIoCDependencyGameQueue().Execute();
+            new RegisterIoCDependencyGameManager(new GameManager()).Execute();
 
             Ioc.Resolve<ICommand>(
                 "IoC.Register",
@@ -219,6 +220,7 @@ public class WebSocketEndpointTests
         try
         {
             new RegisterIoCDependencyGameQueue().Execute();
+            new RegisterIoCDependencyGameManager(new GameManager()).Execute();
 
             var queue = Ioc.Resolve<ICommandQueue>("Game.Queue");
             var (server, client) = CreateSocketPair();
@@ -250,6 +252,7 @@ public class WebSocketEndpointTests
         try
         {
             new RegisterIoCDependencyGameQueue().Execute();
+            new RegisterIoCDependencyGameManager(new GameManager()).Execute();
 
             var queue = Ioc.Resolve<ICommandQueue>("Game.Queue");
             var (server, client) = CreateSocketPair();
@@ -309,6 +312,14 @@ public class WebSocketEndpointTests
     public async Task CreateApplication_WithArgs_BuildsServer()
     {
         await using var app = WebSocketServerHost.CreateApplication(["SpaceBattle.Server"]);
+        Assert.NotNull(app);
+    }
+
+    [Fact]
+    public async Task CreateApplication_WithStatePath_BuildsServer()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"host-{Guid.NewGuid():N}.json");
+        await using var app = WebSocketServerHost.CreateApplication(null, path);
         Assert.NotNull(app);
     }
 }
