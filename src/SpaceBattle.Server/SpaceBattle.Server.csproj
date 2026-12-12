@@ -3,6 +3,11 @@
   <ItemGroup>
     <ProjectReference Include="..\SpaceBattle.Contracts\SpaceBattle.Contracts.csproj" />
     <ProjectReference Include="..\SpaceBattle.Core\SpaceBattle.Core.csproj" />
+    <ProjectReference Include="..\SpaceBattle.Game\SpaceBattle.Game.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <PropertyGroup>

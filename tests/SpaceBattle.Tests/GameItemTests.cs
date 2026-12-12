@@ -34,4 +34,16 @@ public class GameItemTests
         Assert.False(item.HasValue("Angle"));
         Assert.Throws<InvalidOperationException>(() => item.GetValue("Angle"));
     }
+
+    [Fact]
+    public void GameItem_Snapshot_ReturnsIndependentCopy()
+    {
+        var item = new GameItem();
+        item.SetValue("Level", 3);
+
+        var snapshot = Assert.IsType<Dictionary<string, object>>(item.Snapshot());
+        snapshot.Remove("Level");
+
+        Assert.Equal(3, item.GetValue("Level"));
+    }
 }
