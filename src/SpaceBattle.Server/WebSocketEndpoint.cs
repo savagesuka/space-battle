@@ -28,9 +28,8 @@ public static class WebSocketEndpoint
         var socket = await context.WebSockets.AcceptWebSocketAsync();
         try
         {
-            var receiver = Ioc.Resolve<ICommandReceiver>("Game.Queue");
             var games = Ioc.Resolve<GameManager>("Game.Manager");
-            var handler = new WebSocketHandler(socket, new CommandMessageInterpreter(receiver, games));
+            var handler = new WebSocketHandler(socket, new CommandMessageInterpreter(games));
             await handler.RunAsync(context.RequestAborted);
         }
         finally

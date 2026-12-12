@@ -9,21 +9,20 @@ namespace SpaceBattle.Tests;
 public class GameTests
 {
     [Fact]
-    public void Game_CreatesOwnScope_AndSetsItCurrent()
+    public void Game_CreatesOwnScope_WithOwnQueue()
     {
         var parent = Ioc.Resolve<IocScope>("Scopes.Current");
         Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
 
         var item = new GameItem();
 
-        using (var game = new SpaceBattle.Server.Game("game-1", item))
-        {
-            Assert.Equal("game-1", game.Id);
-            Assert.Same(item, game.GameItem);
-            Assert.NotSame(parent, game.Scope);
-            Assert.Same(game.Scope, Ioc.Resolve<IocScope>("Scopes.Current"));
-        }
+        using var game = new SpaceBattle.Server.Game("game-1", item);
 
+        Assert.Equal("game-1", game.Id);
+        Assert.Same(item, game.GameItem);
+        Assert.NotSame(parent, game.Scope);
+        Assert.IsType<CommandQueue>(game.Queue);
+        Assert.Same(game.Queue, game.Scope.Resolve("Game.Queue", Array.Empty<object>()));
         Assert.Same(parent, Ioc.Resolve<IocScope>("Scopes.Current"));
     }
 
@@ -40,10 +39,9 @@ public class GameTests
 
         var item = new GameItem();
 
-        using (var game = new SpaceBattle.Server.Game("game-1", item))
-        {
-            Assert.Equal("parent", Ioc.Resolve<string>("GameTests.ParentValue"));
-        }
+        using var game = new SpaceBattle.Server.Game("game-1", item);
+
+        Assert.Equal("parent", game.Scope.Resolve("GameTests.ParentValue", Array.Empty<object>()));
     }
 
     [Fact]
@@ -55,11 +53,8 @@ public class GameTests
         var item = new GameItem();
         using (var game = new SpaceBattle.Server.Game("game-1", item))
         {
-            Ioc.Resolve<ICommand>(
-                "IoC.Register",
-                "GameTests.InnerValue",
-                (Func<object[], object>)(_ => "inner")
-            ).Execute();
+            game.Scope.Register("GameTests.InnerValue", _ => "inner");
+            Assert.Equal("inner", game.Scope.Resolve("GameTests.InnerValue", Array.Empty<object>()));
         }
 
         Assert.Throws<InvalidOperationException>(() => Ioc.Resolve<string>("GameTests.InnerValue"));
@@ -77,12 +72,7 @@ public class GameTests
         ICommand scopedCommand;
         using (var game = new SpaceBattle.Server.Game("game-1", item))
         {
-            Ioc.Resolve<ICommand>(
-                "IoC.Register",
-                "GameTests.ScopedValue",
-                (Func<object[], object>)(_ => "scoped")
-            ).Execute();
-
+            game.Scope.Register("GameTests.ScopedValue", _ => "scoped");
             scopedCommand = game.InScope(new ActionCommand(() => captured = Ioc.Resolve<string>("GameTests.ScopedValue")));
         }
 

@@ -148,6 +148,22 @@ public class WebSocketEndpointTests
         }
     }
 
+    private static bool WaitUntil(Func<bool> condition, int timeoutMs)
+    {
+        var deadline = Environment.TickCount64 + timeoutMs;
+        while (Environment.TickCount64 < deadline)
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            Thread.Sleep(10);
+        }
+
+        return false;
+    }
+
     [Fact]
     public async Task HandleAsync_NonWebSocketRequest_Returns400()
     {
@@ -165,13 +181,13 @@ public class WebSocketEndpointTests
         var child = Ioc.Resolve<IocScope>("Scopes.New");
         Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
 
+        var manager = new GameManager();
         try
         {
             var executed = false;
             object[]? receivedArgs = null;
 
-            new RegisterIoCDependencyGameQueue().Execute();
-            new RegisterIoCDependencyGameManager(new GameManager()).Execute();
+            new RegisterIoCDependencyGameManager(manager).Execute();
 
             Ioc.Resolve<ICommand>(
                 "IoC.Register",
@@ -183,7 +199,6 @@ public class WebSocketEndpointTests
                 })
             ).Execute();
 
-            var queue = Ioc.Resolve<ICommandQueue>("Game.Queue");
             var (server, client) = CreateSocketPair();
             using (server)
             using (client)
@@ -193,19 +208,19 @@ public class WebSocketEndpointTests
 
                 await ClientSendAndCloseAsync(
                     client,
-                    Encoding.UTF8.GetBytes("{\"command\":\"Ws.Command\",\"args\":[7]}"),
+                    Encoding.UTF8.GetBytes("{\"command\":\"Ws.Command\",\"gameId\":\"g1\",\"args\":[7]}"),
                     WebSocketMessageType.Text);
                 await handlerTask;
             }
 
-            Assert.True(queue.TryTake(out var sent));
-            Assert.False(executed);
-            sent.Execute();
-            Assert.True(executed);
-            Assert.Equal(7L, receivedArgs![0]);
+            Assert.True(WaitUntil(() => executed, 2000));
+            var game = Assert.Single(manager.Games);
+            Assert.Same(game.GameItem, receivedArgs![0]);
+            Assert.Equal(7L, receivedArgs[1]);
         }
         finally
         {
+            manager.Dispose();
             Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
         }
     }
@@ -217,12 +232,11 @@ public class WebSocketEndpointTests
         var child = Ioc.Resolve<IocScope>("Scopes.New");
         Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
 
+        var manager = new GameManager();
         try
         {
-            new RegisterIoCDependencyGameQueue().Execute();
-            new RegisterIoCDependencyGameManager(new GameManager()).Execute();
+            new RegisterIoCDependencyGameManager(manager).Execute();
 
-            var queue = Ioc.Resolve<ICommandQueue>("Game.Queue");
             var (server, client) = CreateSocketPair();
             using (server)
             using (client)
@@ -234,10 +248,11 @@ public class WebSocketEndpointTests
                 await handlerTask;
             }
 
-            Assert.False(queue.TryTake(out _));
+            Assert.Empty(manager.Games);
         }
         finally
         {
+            manager.Dispose();
             Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
         }
     }
@@ -249,12 +264,11 @@ public class WebSocketEndpointTests
         var child = Ioc.Resolve<IocScope>("Scopes.New");
         Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
 
+        var manager = new GameManager();
         try
         {
-            new RegisterIoCDependencyGameQueue().Execute();
-            new RegisterIoCDependencyGameManager(new GameManager()).Execute();
+            new RegisterIoCDependencyGameManager(manager).Execute();
 
-            var queue = Ioc.Resolve<ICommandQueue>("Game.Queue");
             var (server, client) = CreateSocketPair();
             using (server)
             using (client)
@@ -266,10 +280,11 @@ public class WebSocketEndpointTests
                 await handlerTask;
             }
 
-            Assert.False(queue.TryTake(out _));
+            Assert.Empty(manager.Games);
         }
         finally
         {
+            manager.Dispose();
             Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
         }
     }

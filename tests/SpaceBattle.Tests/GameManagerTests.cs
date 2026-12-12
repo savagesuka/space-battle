@@ -14,19 +14,16 @@ public class GameManagerTests
         var manager = new GameManager();
 
         var first = manager.GetOrCreate("g1");
-        try
-        {
-            var second = manager.GetOrCreate("g1");
+        var second = manager.GetOrCreate("g1");
 
-            Assert.Same(first, second);
-            Assert.Single(manager.Games);
-            Assert.Equal("g1", first.Id);
-        }
-        finally
-        {
-            first.Dispose();
-        }
+        Assert.Same(first, second);
+        Assert.Single(manager.Games);
+        Assert.Equal("g1", first.Id);
+        Assert.Same(first.Queue, second.Queue);
 
+        manager.Dispose();
+
+        Assert.Empty(manager.Games);
         Assert.Same(parent, Ioc.Resolve<IocScope>("Scopes.Current"));
     }
 
@@ -38,17 +35,14 @@ public class GameManagerTests
 
         var first = manager.GetOrCreate("g1");
         var second = manager.GetOrCreate("g2");
-        try
-        {
-            Assert.Equal(2, manager.Games.Count);
-            Assert.NotSame(first.GameItem, second.GameItem);
-        }
-        finally
-        {
-            second.Dispose();
-            first.Dispose();
-        }
 
+        Assert.Equal(2, manager.Games.Count);
+        Assert.NotSame(first.GameItem, second.GameItem);
+        Assert.NotSame(first.Queue, second.Queue);
+
+        manager.Dispose();
+
+        Assert.Empty(manager.Games);
         Assert.Same(parent, Ioc.Resolve<IocScope>("Scopes.Current"));
     }
 }

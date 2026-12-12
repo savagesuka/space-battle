@@ -3,7 +3,7 @@ using SpaceBattle.Game;
 
 namespace SpaceBattle.Server;
 
-public class GameManager
+public class GameManager : IDisposable
 {
     private readonly ConcurrentDictionary<string, Game> _games = new();
 
@@ -12,5 +12,15 @@ public class GameManager
     public Game GetOrCreate(string id)
     {
         return _games.GetOrAdd(id, static gameId => new Game(gameId, new GameItem()));
+    }
+
+    public void Dispose()
+    {
+        foreach (var game in _games.Values)
+        {
+            game.Dispose();
+        }
+
+        _games.Clear();
     }
 }
