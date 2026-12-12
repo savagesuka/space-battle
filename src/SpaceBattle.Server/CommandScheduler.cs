@@ -4,6 +4,7 @@ public class CommandScheduler : IDisposable
 {
     private readonly ICommandQueue _queue;
     private readonly CancellationTokenSource _cts = new();
+    private readonly object _sync = new();
 
     private Thread? _workerThread;
     private bool _disposed;
@@ -17,23 +18,43 @@ public class CommandScheduler : IDisposable
 
     public void Start()
     {
-        if (_workerThread != null)
+        lock (_sync)
         {
-            return;
-        }
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(nameof(CommandScheduler));
+            }
 
-        _workerThread = new Thread(() => RunLoop(_cts.Token))
-        {
-            IsBackground = true,
-        };
-        _workerThread.Start();
+            if (_workerThread != null)
+            {
+                return;
+            }
+
+            _workerThread = new Thread(() => RunLoop(_cts.Token))
+            {
+                IsBackground = true,
+            };
+            _workerThread.Start();
+        }
     }
 
     public void Stop()
     {
-        _cts.Cancel();
-        _workerThread?.Join();
-        _workerThread = null;
+        Thread? thread;
+
+        lock (_sync)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _cts.Cancel();
+            thread = _workerThread;
+            _workerThread = null;
+        }
+
+        thread?.Join();
     }
 
     public bool ExecuteNext()
@@ -72,13 +93,22 @@ public class CommandScheduler : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        Thread? thread;
+
+        lock (_sync)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _cts.Cancel();
+            thread = _workerThread;
+            _workerThread = null;
         }
 
-        _disposed = true;
-        Stop();
+        thread?.Join();
         _cts.Dispose();
     }
 }

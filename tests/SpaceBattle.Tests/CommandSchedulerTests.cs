@@ -119,6 +119,21 @@ public class CommandSchedulerTests : IDisposable
     }
 
     [Fact]
+    public void Stop_AfterDispose_DoesNothing()
+    {
+        _scheduler.Dispose();
+        _scheduler.Stop();
+    }
+
+    [Fact]
+    public void Start_AfterDispose_Throws()
+    {
+        _scheduler.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => _scheduler.Start());
+    }
+
+    [Fact]
     public void Dispose_IsIdempotent()
     {
         _scheduler.Start();
