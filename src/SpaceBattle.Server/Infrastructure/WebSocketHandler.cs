@@ -1,8 +1,8 @@
 using System.Net.WebSockets;
 using System.Text;
-using SpaceBattle.Server.Serialization;
+using SpaceBattle.Server.Application.Serialization;
 
-namespace SpaceBattle.Server;
+namespace SpaceBattle.Server.Infrastructure;
 
 public class WebSocketHandler
 {

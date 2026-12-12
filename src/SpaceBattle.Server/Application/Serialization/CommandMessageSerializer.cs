@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace SpaceBattle.Server.Serialization;
+namespace SpaceBattle.Server.Application.Serialization;
 
 public static class CommandMessageSerializer
 {

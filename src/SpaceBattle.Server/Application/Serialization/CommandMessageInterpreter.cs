@@ -2,15 +2,17 @@ using System.Text.Json;
 using SpaceBattle;
 using SpaceBattle.Core;
 
-namespace SpaceBattle.Server.Serialization;
+namespace SpaceBattle.Server.Application.Serialization;
 
 public class CommandMessageInterpreter
 {
     private readonly GameManager _games;
+    private readonly ICommandResolver _resolver;
 
-    public CommandMessageInterpreter(GameManager games)
+    public CommandMessageInterpreter(GameManager games, ICommandResolver resolver)
     {
         _games = games;
+        _resolver = resolver;
     }
 
     public void Interpret(CommandMessage message)
@@ -22,7 +24,7 @@ public class CommandMessageInterpreter
 
         var game = _games.GetOrCreate(message.GameId);
         var args = ConvertArgs(message.Args);
-        var command = game.InScope(Ioc.Resolve<ICommand>(message.Command, [game.GameItem, .. args]));
+        var command = game.InScope(_resolver.Resolve(message.Command, [game.GameItem, .. args]));
 
         new SendCommand(command, game.Queue).Execute();
     }

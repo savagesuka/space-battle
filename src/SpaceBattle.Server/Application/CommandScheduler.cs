@@ -1,4 +1,4 @@
-namespace SpaceBattle.Server;
+namespace SpaceBattle.Server.Application;
 
 public class CommandScheduler : IDisposable
 {
@@ -70,12 +70,20 @@ public class CommandScheduler : IDisposable
 
     private void RunLoop(CancellationToken token)
     {
-        while (!token.IsCancellationRequested)
+        while (true)
         {
-            if (!ExecuteNext())
+            ICommand command;
+
+            try
             {
-                WaitHandle.WaitAny([token.WaitHandle], 10);
+                command = _queue.Take(token);
             }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            Execute(command);
         }
     }
 

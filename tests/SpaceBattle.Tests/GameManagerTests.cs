@@ -1,6 +1,5 @@
-using SpaceBattle;
 using SpaceBattle.Core;
-using SpaceBattle.Server;
+using SpaceBattle.Server.Application;
 using Xunit;
 
 namespace SpaceBattle.Tests;
@@ -10,8 +9,7 @@ public class GameManagerTests
     [Fact]
     public void GetOrCreate_SameId_ReturnsSameGame()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
-        var manager = new GameManager();
+        var manager = new GameManager(new IocScope());
 
         var first = manager.GetOrCreate("g1");
         var second = manager.GetOrCreate("g1");
@@ -24,14 +22,12 @@ public class GameManagerTests
         manager.Dispose();
 
         Assert.Empty(manager.Games);
-        Assert.Same(parent, Ioc.Resolve<IocScope>("Scopes.Current"));
     }
 
     [Fact]
     public void GetOrCreate_DifferentIds_CreatesSeparateGames()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
-        var manager = new GameManager();
+        var manager = new GameManager(new IocScope());
 
         var first = manager.GetOrCreate("g1");
         var second = manager.GetOrCreate("g2");
@@ -43,14 +39,13 @@ public class GameManagerTests
         manager.Dispose();
 
         Assert.Empty(manager.Games);
-        Assert.Same(parent, Ioc.Resolve<IocScope>("Scopes.Current"));
     }
 
     [Fact]
     public void GetOrCreate_ConcurrentSameId_ReturnsSingleGame()
     {
-        var manager = new GameManager();
-        var results = new SpaceBattle.Server.Game[64];
+        var manager = new GameManager(new IocScope());
+        var results = new SpaceBattle.Server.Application.Game[64];
 
         Parallel.For(0, results.Length, i => results[i] = manager.GetOrCreate("g1"));
 

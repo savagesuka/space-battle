@@ -1,7 +1,7 @@
 using SpaceBattle;
 using SpaceBattle.Core;
 
-namespace SpaceBattle.Server;
+namespace SpaceBattle.Server.Application;
 
 public class Game : IDisposable
 {
@@ -16,27 +16,17 @@ public class Game : IDisposable
 
     public ICommandQueue Queue { get; }
 
-    public Game(string id, IGameItem gameItem)
+    public Game(string id, IGameItem gameItem, IocScope parentScope)
     {
         Id = id;
         GameItem = gameItem;
+        Scope = new IocScope(parentScope);
 
-        var parentScope = Ioc.Resolve<IocScope>("Scopes.Current");
-        Scope = Ioc.Resolve<IocScope>("Scopes.New");
-        Ioc.Resolve<ICommand>("Scopes.Current.Set", Scope).Execute();
+        Queue = new CommandQueue();
+        Scope.Register("Game.Queue", _ => Queue);
 
-        try
-        {
-            Queue = new CommandQueue();
-            Scope.Register("Game.Queue", _ => Queue);
-
-            _scheduler = new CommandScheduler(Queue);
-            _scheduler.Start();
-        }
-        finally
-        {
-            Ioc.Resolve<ICommand>("Scopes.Current.Set", parentScope).Execute();
-        }
+        _scheduler = new CommandScheduler(Queue);
+        _scheduler.Start();
     }
 
     public ICommand InScope(ICommand command)

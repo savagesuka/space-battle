@@ -7,4 +7,6 @@ public interface ICommandQueue : ICommandReceiver
     void Remove(ICommand command);
 
     bool TryTake(out ICommand command);
+
+    ICommand Take(CancellationToken cancellationToken);
 }

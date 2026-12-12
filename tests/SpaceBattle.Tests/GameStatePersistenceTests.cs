@@ -1,8 +1,7 @@
 using Microsoft.Extensions.Hosting;
-using SpaceBattle;
 using SpaceBattle.Core;
-using SpaceBattle.Server;
-using SpaceBattle.Server.Persistence;
+using SpaceBattle.Server.Application;
+using SpaceBattle.Server.Infrastructure.Persistence;
 using Xunit;
 
 namespace SpaceBattle.Tests;
@@ -31,12 +30,11 @@ public class GameStatePersistenceTests
     [Fact]
     public void SaveThenLoad_RestoresGameState()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
         var path = Path.Combine(Path.GetTempPath(), $"persist-{Guid.NewGuid():N}.json");
 
         try
         {
-            var firstManager = new GameManager();
+            var firstManager = new GameManager(new IocScope());
             var firstGame = firstManager.GetOrCreate("g1");
             firstGame.GameItem.SetValue("Level", 5);
             firstGame.GameItem.SetValue("Name", "alpha");
@@ -46,7 +44,7 @@ public class GameStatePersistenceTests
             first.Save();
             firstGame.Dispose();
 
-            var secondManager = new GameManager();
+            var secondManager = new GameManager(new IocScope());
             var second = new GameStatePersistence(secondManager, new GameStateStore(), path);
             second.Load();
 
@@ -67,19 +65,16 @@ public class GameStatePersistenceTests
         {
             File.Delete(path);
         }
-
-        Assert.Same(parent, Ioc.Resolve<IocScope>("Scopes.Current"));
     }
 
     [Fact]
     public void Attach_RegistersLifetimeCallbacks()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
         var path = Path.Combine(Path.GetTempPath(), $"attach-{Guid.NewGuid():N}.json");
 
         try
         {
-            var firstManager = new GameManager();
+            var firstManager = new GameManager(new IocScope());
             var game = firstManager.GetOrCreate("g1");
             game.GameItem.SetValue("Level", 7);
 
@@ -90,7 +85,7 @@ public class GameStatePersistenceTests
             saveLifetime.FireStopping();
             game.Dispose();
 
-            var secondManager = new GameManager();
+            var secondManager = new GameManager(new IocScope());
             var second = new GameStatePersistence(secondManager, new GameStateStore(), path);
             var loadLifetime = new FakeHostLifetime();
             second.Attach(loadLifetime);
@@ -110,7 +105,5 @@ public class GameStatePersistenceTests
         {
             File.Delete(path);
         }
-
-        Assert.Same(parent, Ioc.Resolve<IocScope>("Scopes.Current"));
     }
 }

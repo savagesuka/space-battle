@@ -1,4 +1,4 @@
-using SpaceBattle.Server.Persistence;
+using SpaceBattle.Server.Infrastructure.Persistence;
 using Xunit;
 
 namespace SpaceBattle.Tests;
