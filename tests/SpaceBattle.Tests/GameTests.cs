@@ -16,8 +16,9 @@ public class GameTests
 
         var item = new GameItem();
 
-        using (var game = new SpaceBattle.Server.Game(item))
+        using (var game = new SpaceBattle.Server.Game("game-1", item))
         {
+            Assert.Equal("game-1", game.Id);
             Assert.Same(item, game.GameItem);
             Assert.NotSame(parent, game.Scope);
             Assert.Same(game.Scope, Ioc.Resolve<IocScope>("Scopes.Current"));
@@ -39,7 +40,7 @@ public class GameTests
 
         var item = new GameItem();
 
-        using (var game = new SpaceBattle.Server.Game(item))
+        using (var game = new SpaceBattle.Server.Game("game-1", item))
         {
             Assert.Equal("parent", Ioc.Resolve<string>("GameTests.ParentValue"));
         }
@@ -52,7 +53,7 @@ public class GameTests
         Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
 
         var item = new GameItem();
-        using (var game = new SpaceBattle.Server.Game(item))
+        using (var game = new SpaceBattle.Server.Game("game-1", item))
         {
             Ioc.Resolve<ICommand>(
                 "IoC.Register",
@@ -74,7 +75,7 @@ public class GameTests
 
         string? captured = null;
         ICommand scopedCommand;
-        using (var game = new SpaceBattle.Server.Game(item))
+        using (var game = new SpaceBattle.Server.Game("game-1", item))
         {
             Ioc.Resolve<ICommand>(
                 "IoC.Register",
@@ -97,7 +98,7 @@ public class GameTests
         var parent = Ioc.Resolve<IocScope>("Scopes.Current");
         Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
 
-        var game = new SpaceBattle.Server.Game(new GameItem());
+        var game = new SpaceBattle.Server.Game("game-1", new GameItem());
         game.Dispose();
         game.Dispose();
 

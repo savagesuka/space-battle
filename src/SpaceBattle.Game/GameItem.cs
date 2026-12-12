@@ -29,4 +29,9 @@ public class GameItem : IGameItem
     {
         _properties.Remove(key);
     }
+
+    public IReadOnlyDictionary<string, object> Snapshot()
+    {
+        return new Dictionary<string, object>(_properties);
+    }
 }

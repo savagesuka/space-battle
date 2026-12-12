@@ -8,12 +8,15 @@ public class Game : IDisposable
     private readonly IocScope _parentScope;
     private bool _disposed;
 
+    public string Id { get; }
+
     public IGameItem GameItem { get; }
 
     public IocScope Scope { get; }
 
-    public Game(IGameItem gameItem)
+    public Game(string id, IGameItem gameItem)
     {
+        Id = id;
         GameItem = gameItem;
         _parentScope = Ioc.Resolve<IocScope>("Scopes.Current");
         Scope = Ioc.Resolve<IocScope>("Scopes.New");
