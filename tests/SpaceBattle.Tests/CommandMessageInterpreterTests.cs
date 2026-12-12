@@ -1,8 +1,8 @@
 using System.Text.Json;
 using SpaceBattle;
 using SpaceBattle.Core;
-using SpaceBattle.Server;
-using SpaceBattle.Server.Serialization;
+using SpaceBattle.Server.Application;
+using SpaceBattle.Server.Application.Serialization;
 using Xunit;
 
 namespace SpaceBattle.Tests;
@@ -28,39 +28,33 @@ public class CommandMessageInterpreterTests
     [Fact]
     public void Interpret_WithGameId_CreatesGame_AndRunsCommandInItsScope()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
-        var child = Ioc.Resolve<IocScope>("Scopes.New");
-        Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
-
-        var manager = new GameManager();
+        var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"));
         try
         {
             var executed = false;
             object[]? receivedArgs = null;
             IocScope? executedScope = null;
 
-            Ioc.Resolve<ICommand>(
-                "IoC.Register",
-                "InterpreterTests.GameCommand",
-                (Func<object[], object>)(args =>
+            var resolver = new TestCommandResolver();
+            resolver.Register("InterpreterTests.GameCommand", args =>
+            {
+                receivedArgs = args;
+                return new ActionCommand(() =>
                 {
-                    receivedArgs = args;
-                    return new ActionCommand(() =>
-                    {
-                        executed = true;
-                        executedScope = Ioc.Resolve<IocScope>("Scopes.Current");
-                    });
-                })
-            ).Execute();
+                    executedScope = Ioc.Resolve<IocScope>("Scopes.Current");
+                    executed = true;
+                });
+            });
 
-            var interpreter = new CommandMessageInterpreter(manager);
+            var interpreter = new CommandMessageInterpreter(manager, resolver);
             var message = CommandMessageSerializer.TryParse(
                 "{\"command\":\"InterpreterTests.GameCommand\",\"gameId\":\"g1\",\"args\":[5]}")!;
 
             interpreter.Interpret(message);
 
             var game = Assert.Single(manager.Games);
-            Assert.True(WaitUntil(() => executed, 2000));
+            Assert.True(WaitUntil(() => executedScope != null, 2000));
+            Assert.True(executed);
             Assert.Equal("g1", game.Id);
             Assert.Same(game.GameItem, receivedArgs![0]);
             Assert.Equal(5L, receivedArgs[1]);
@@ -69,17 +63,16 @@ public class CommandMessageInterpreterTests
         finally
         {
             manager.Dispose();
-            Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
         }
     }
 
     [Fact]
     public void Interpret_WithoutGameId_DoesNothing()
     {
-        var manager = new GameManager();
+        var manager = new GameManager(new IocScope());
         try
         {
-            var interpreter = new CommandMessageInterpreter(manager);
+            var interpreter = new CommandMessageInterpreter(manager, new TestCommandResolver());
             var message = CommandMessageSerializer.TryParse("{\"command\":\"InterpreterTests.GameCommand\"}")!;
 
             interpreter.Interpret(message);
@@ -95,23 +88,18 @@ public class CommandMessageInterpreterTests
     [Fact]
     public void Interpret_UnknownCommand_Throws()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
-        var child = Ioc.Resolve<IocScope>("Scopes.New");
-        Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
-
-        var manager = new GameManager();
+        var manager = new GameManager(new IocScope());
         try
         {
-            var interpreter = new CommandMessageInterpreter(manager);
+            var interpreter = new CommandMessageInterpreter(manager, new TestCommandResolver());
             var message = CommandMessageSerializer.TryParse(
                 "{\"command\":\"InterpreterTests.Unknown\",\"gameId\":\"g1\"}")!;
 
-            Assert.Throws<InvalidOperationException>(() => interpreter.Interpret(message));
+            Assert.Throws<KeyNotFoundException>(() => interpreter.Interpret(message));
         }
         finally
         {
             manager.Dispose();
-            Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
         }
     }
 

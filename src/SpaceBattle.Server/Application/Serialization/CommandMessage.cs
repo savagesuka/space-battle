@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace SpaceBattle.Server.Serialization;
+namespace SpaceBattle.Server.Application.Serialization;
 
 public sealed class CommandMessage
 {

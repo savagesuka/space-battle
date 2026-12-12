@@ -1,4 +1,4 @@
-namespace SpaceBattle.Server.Persistence;
+namespace SpaceBattle.Server.Infrastructure.Persistence;
 
 public sealed class GameSnapshot
 {

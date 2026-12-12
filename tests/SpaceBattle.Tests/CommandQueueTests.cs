@@ -1,6 +1,6 @@
 using SpaceBattle;
 using SpaceBattle.Core;
-using SpaceBattle.Server;
+using SpaceBattle.Server.Application;
 using Xunit;
 
 namespace SpaceBattle.Tests;
@@ -49,6 +49,33 @@ public class CommandQueueTests
         Assert.Same(first, taken);
         Assert.Equal(0, queue.Count);
         Assert.False(queue.TryTake(out _));
+    }
+
+    [Fact]
+    public void Take_ReturnsCommand_AndSkipsRemoved()
+    {
+        var queue = new CommandQueue();
+        var removed = new ActionCommand(() => { });
+        var actual = new ActionCommand(() => { });
+
+        queue.Receive(removed);
+        queue.Receive(actual);
+        queue.Remove(removed);
+
+        var taken = queue.Take(CancellationToken.None);
+
+        Assert.Same(actual, taken);
+        Assert.Equal(0, queue.Count);
+    }
+
+    [Fact]
+    public void Take_WithCancelledToken_Throws()
+    {
+        var queue = new CommandQueue();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => queue.Take(cts.Token));
     }
 
     [Fact]

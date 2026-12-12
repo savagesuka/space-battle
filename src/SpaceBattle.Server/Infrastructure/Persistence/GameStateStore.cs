@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace SpaceBattle.Server.Persistence;
+namespace SpaceBattle.Server.Infrastructure.Persistence;
 
 public class GameStateStore
 {

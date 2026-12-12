@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using SpaceBattle;
+using Microsoft.Extensions.DependencyInjection;
 using SpaceBattle.Core;
-using SpaceBattle.Server.Persistence;
-using SpaceBattle.Server.Serialization;
+using SpaceBattle.Server.Application;
+using SpaceBattle.Server.Application.Serialization;
+using SpaceBattle.Server.Infrastructure.Persistence;
 
-namespace SpaceBattle.Server;
+namespace SpaceBattle.Server.Infrastructure;
 
 public static class WebSocketEndpoint
 {
@@ -28,8 +29,8 @@ public static class WebSocketEndpoint
         var socket = await context.WebSockets.AcceptWebSocketAsync();
         try
         {
-            var games = Ioc.Resolve<GameManager>("Game.Manager");
-            var handler = new WebSocketHandler(socket, new CommandMessageInterpreter(games));
+            var interpreter = context.RequestServices.GetRequiredService<CommandMessageInterpreter>();
+            var handler = new WebSocketHandler(socket, interpreter);
             await handler.RunAsync(context.RequestAborted);
         }
         finally
@@ -46,12 +47,15 @@ public static class WebSocketServerHost
     public static WebApplication CreateApplication(string[]? args = null, string? statePath = null)
     {
         var builder = WebApplication.CreateBuilder(args ?? System.Array.Empty<string>());
-        var app = builder.Build();
 
-        var manager = new GameManager();
+        var rootScope = Ioc.Resolve<IocScope>("Scopes.Current");
+        var manager = new GameManager(rootScope);
+        var interpreter = new CommandMessageInterpreter(manager, new IocCommandResolver());
         var persistence = new GameStatePersistence(manager, new GameStateStore(), statePath ?? DefaultStatePath);
 
-        new RegisterIoCDependencyGameManager(manager).Execute();
+        builder.Services.AddSingleton(interpreter);
+
+        var app = builder.Build();
         persistence.Attach(app.Lifetime);
 
         app.UseWebSockets();

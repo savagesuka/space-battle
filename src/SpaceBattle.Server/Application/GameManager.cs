@@ -1,11 +1,18 @@
 using System.Collections.Concurrent;
+using SpaceBattle.Core;
 using SpaceBattle.Game;
 
-namespace SpaceBattle.Server;
+namespace SpaceBattle.Server.Application;
 
 public class GameManager : IDisposable
 {
+    private readonly IocScope _rootScope;
     private readonly ConcurrentDictionary<string, Lazy<Game>> _games = new();
+
+    public GameManager(IocScope rootScope)
+    {
+        _rootScope = rootScope;
+    }
 
     public ICollection<Game> Games => _games.Values.Select(lazy => lazy.Value).ToList();
 
@@ -13,8 +20,8 @@ public class GameManager : IDisposable
     {
         var lazy = _games.GetOrAdd(
             id,
-            static gameId => new Lazy<Game>(
-                () => new Game(gameId, new GameItem()),
+            gameId => new Lazy<Game>(
+                () => new Game(gameId, new GameItem(), _rootScope),
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
         return lazy.Value;

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
+using SpaceBattle.Server.Application;
 
-namespace SpaceBattle.Server.Persistence;
+namespace SpaceBattle.Server.Infrastructure.Persistence;
 
 public class GameStatePersistence
 {

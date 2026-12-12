@@ -1,5 +1,5 @@
 using System.Text.Json;
-using SpaceBattle.Server.Serialization;
+using SpaceBattle.Server.Application.Serialization;
 using Xunit;
 
 namespace SpaceBattle.Tests;

@@ -3,9 +3,12 @@ using System.Text;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.DependencyInjection;
 using SpaceBattle;
 using SpaceBattle.Core;
-using SpaceBattle.Server;
+using SpaceBattle.Server.Application;
+using SpaceBattle.Server.Application.Serialization;
+using SpaceBattle.Server.Infrastructure;
 using Xunit;
 
 namespace SpaceBattle.Tests;
@@ -120,7 +123,10 @@ public class WebSocketEndpointTests
         return (server, client);
     }
 
-    private static DefaultHttpContext CreateContext(WebSocket? socket, CancellationToken? aborted = null)
+    private static DefaultHttpContext CreateContext(
+        WebSocket? socket,
+        CancellationToken? aborted = null,
+        IServiceProvider? services = null)
     {
         var context = new DefaultHttpContext();
         context.Features.Set<IHttpWebSocketFeature>(new FakeWebSocketFeature(socket));
@@ -129,7 +135,19 @@ public class WebSocketEndpointTests
             context.RequestAborted = aborted.Value;
         }
 
+        if (services != null)
+        {
+            context.RequestServices = services;
+        }
+
         return context;
+    }
+
+    private static ServiceProvider CreateServices(CommandMessageInterpreter interpreter)
+    {
+        return new ServiceCollection()
+            .AddSingleton(interpreter)
+            .BuildServiceProvider();
     }
 
     private static async Task ClientSendAndCloseAsync(WebSocket client, byte[] payload, WebSocketMessageType type)
@@ -177,33 +195,26 @@ public class WebSocketEndpointTests
     [Fact]
     public async Task HandleAsync_WebSocket_ProcessesCommandMessage()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
-        var child = Ioc.Resolve<IocScope>("Scopes.New");
-        Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
-
-        var manager = new GameManager();
+        var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"));
         try
         {
             var executed = false;
             object[]? receivedArgs = null;
 
-            new RegisterIoCDependencyGameManager(manager).Execute();
+            var resolver = new TestCommandResolver();
+            resolver.Register("Ws.Command", args =>
+            {
+                receivedArgs = args;
+                return new ActionCommand(() => executed = true);
+            });
 
-            Ioc.Resolve<ICommand>(
-                "IoC.Register",
-                "Ws.Command",
-                (Func<object[], object>)(args =>
-                {
-                    receivedArgs = args;
-                    return new ActionCommand(() => executed = true);
-                })
-            ).Execute();
+            using var services = CreateServices(new CommandMessageInterpreter(manager, resolver));
 
             var (server, client) = CreateSocketPair();
             using (server)
             using (client)
             {
-                var context = CreateContext(server);
+                var context = CreateContext(server, services: services);
                 var handlerTask = WebSocketEndpoint.HandleAsync(context);
 
                 await ClientSendAndCloseAsync(
@@ -221,27 +232,22 @@ public class WebSocketEndpointTests
         finally
         {
             manager.Dispose();
-            Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
         }
     }
 
     [Fact]
     public async Task HandleAsync_InvalidJson_IgnoresMessage()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
-        var child = Ioc.Resolve<IocScope>("Scopes.New");
-        Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
-
-        var manager = new GameManager();
+        var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"));
         try
         {
-            new RegisterIoCDependencyGameManager(manager).Execute();
+            using var services = CreateServices(new CommandMessageInterpreter(manager, new TestCommandResolver()));
 
             var (server, client) = CreateSocketPair();
             using (server)
             using (client)
             {
-                var context = CreateContext(server);
+                var context = CreateContext(server, services: services);
                 var handlerTask = WebSocketEndpoint.HandleAsync(context);
 
                 await ClientSendAndCloseAsync(client, Encoding.UTF8.GetBytes("no-json"), WebSocketMessageType.Text);
@@ -253,27 +259,22 @@ public class WebSocketEndpointTests
         finally
         {
             manager.Dispose();
-            Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
         }
     }
 
     [Fact]
     public async Task HandleAsync_BinaryMessage_Ignored()
     {
-        var parent = Ioc.Resolve<IocScope>("Scopes.Current");
-        var child = Ioc.Resolve<IocScope>("Scopes.New");
-        Ioc.Resolve<ICommand>("Scopes.Current.Set", child).Execute();
-
-        var manager = new GameManager();
+        var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"));
         try
         {
-            new RegisterIoCDependencyGameManager(manager).Execute();
+            using var services = CreateServices(new CommandMessageInterpreter(manager, new TestCommandResolver()));
 
             var (server, client) = CreateSocketPair();
             using (server)
             using (client)
             {
-                var context = CreateContext(server);
+                var context = CreateContext(server, services: services);
                 var handlerTask = WebSocketEndpoint.HandleAsync(context);
 
                 await ClientSendAndCloseAsync(client, [1, 2, 3], WebSocketMessageType.Binary);
@@ -285,34 +286,51 @@ public class WebSocketEndpointTests
         finally
         {
             manager.Dispose();
-            Ioc.Resolve<ICommand>("Scopes.Current.Set", parent).Execute();
         }
     }
 
     [Fact]
     public async Task HandleAsync_CancelledToken_ReturnsImmediately()
     {
-        var (server, client) = CreateSocketPair();
-        using (server)
-        using (client)
+        var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"));
+        try
         {
-            var context = CreateContext(server, new CancellationToken(true));
+            using var services = CreateServices(new CommandMessageInterpreter(manager, new TestCommandResolver()));
+            var (server, client) = CreateSocketPair();
+            using (server)
+            using (client)
+            {
+                var context = CreateContext(server, new CancellationToken(true), services);
 
-            await WebSocketEndpoint.HandleAsync(context);
+                await WebSocketEndpoint.HandleAsync(context);
+            }
+        }
+        finally
+        {
+            manager.Dispose();
         }
     }
 
     [Fact]
     public async Task HandleAsync_AbortedSocket_ReturnsImmediately()
     {
-        var (server, client) = CreateSocketPair();
-        using (server)
-        using (client)
+        var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"));
+        try
         {
-            server.Abort();
-            var context = CreateContext(server);
+            using var services = CreateServices(new CommandMessageInterpreter(manager, new TestCommandResolver()));
+            var (server, client) = CreateSocketPair();
+            using (server)
+            using (client)
+            {
+                server.Abort();
+                var context = CreateContext(server, services: services);
 
-            await WebSocketEndpoint.HandleAsync(context);
+                await WebSocketEndpoint.HandleAsync(context);
+            }
+        }
+        finally
+        {
+            manager.Dispose();
         }
     }
 

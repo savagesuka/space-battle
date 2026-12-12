@@ -1,6 +1,6 @@
 using SpaceBattle;
 using SpaceBattle.Core;
-using SpaceBattle.Server;
+using SpaceBattle.Server.Application;
 using Xunit;
 
 namespace SpaceBattle.Tests;
