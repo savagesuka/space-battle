@@ -40,11 +40,55 @@ public class CommandQueueTests
 
         queue.Receive(first);
         queue.Receive(second);
+        Assert.Equal(2, queue.Count);
+
         queue.Remove(second);
+        Assert.Equal(1, queue.Count);
+
+        Assert.True(queue.TryTake(out var taken));
+        Assert.Same(first, taken);
+        Assert.Equal(0, queue.Count);
+        Assert.False(queue.TryTake(out _));
+    }
+
+    [Fact]
+    public void Queue_UsesReferenceEquality_ForPendingCommands()
+    {
+        var queue = new CommandQueue();
+        var first = new ValueEqualCommand(1);
+        var second = new ValueEqualCommand(1);
+        Assert.Equal(first, second);
+
+        queue.Receive(first);
+        queue.Receive(second);
+
+        Assert.Equal(2, queue.Count);
+
+        queue.Remove(second);
+        Assert.Equal(1, queue.Count);
 
         Assert.True(queue.TryTake(out var taken));
         Assert.Same(first, taken);
         Assert.False(queue.TryTake(out _));
+    }
+
+    private sealed class ValueEqualCommand(int id) : ICommand
+    {
+        public int Id { get; } = id;
+
+        public void Execute()
+        {
+        }
+
+        public override bool Equals(object? obj)
+        {
+            return obj is ValueEqualCommand other && other.Id == Id;
+        }
+
+        public override int GetHashCode()
+        {
+            return Id;
+        }
     }
 
     [Fact]

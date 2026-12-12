@@ -5,20 +5,26 @@ namespace SpaceBattle.Server;
 
 public class GameManager : IDisposable
 {
-    private readonly ConcurrentDictionary<string, Game> _games = new();
+    private readonly ConcurrentDictionary<string, Lazy<Game>> _games = new();
 
-    public ICollection<Game> Games => _games.Values;
+    public ICollection<Game> Games => _games.Values.Select(lazy => lazy.Value).ToList();
 
     public Game GetOrCreate(string id)
     {
-        return _games.GetOrAdd(id, static gameId => new Game(gameId, new GameItem()));
+        var lazy = _games.GetOrAdd(
+            id,
+            static gameId => new Lazy<Game>(
+                () => new Game(gameId, new GameItem()),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+
+        return lazy.Value;
     }
 
     public void Dispose()
     {
-        foreach (var game in _games.Values)
+        foreach (var lazy in _games.Values)
         {
-            game.Dispose();
+            lazy.Value.Dispose();
         }
 
         _games.Clear();

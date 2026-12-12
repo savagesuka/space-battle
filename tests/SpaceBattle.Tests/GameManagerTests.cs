@@ -45,4 +45,20 @@ public class GameManagerTests
         Assert.Empty(manager.Games);
         Assert.Same(parent, Ioc.Resolve<IocScope>("Scopes.Current"));
     }
+
+    [Fact]
+    public void GetOrCreate_ConcurrentSameId_ReturnsSingleGame()
+    {
+        var manager = new GameManager();
+        var results = new SpaceBattle.Server.Game[64];
+
+        Parallel.For(0, results.Length, i => results[i] = manager.GetOrCreate("g1"));
+
+        Assert.All(results, game => Assert.Same(results[0], game));
+        Assert.Single(manager.Games);
+
+        manager.Dispose();
+
+        Assert.Empty(manager.Games);
+    }
 }
