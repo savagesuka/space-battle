@@ -47,7 +47,7 @@
 | 3.6 | E2E-тест «рестарт сервера продолжает игру» | 🟡 Средний | ⏳ Ожидает | `@bloodherrzz` | `tests/SpaceBattle.Tests/*` (in-memory WebSocket / temp state file) |
 | 3.7 | Резолв команды **внутри scope игры** (deferred resolve) | 🔴 Высокий | ⏳ Ожидает | `@bloodherrzz` | `Application/Serialization/CommandMessageInterpreter.cs`, `Application/Game.cs`, `Application/CommandScheduler.cs` |
 | 3.8 | Потокобезопасный `GameItem` и консистентный snapshot при сохранении | 🔴 Высокий | ⏳ Ожидает | `@bloodherrzz` | `Game/GameItem.cs`, `Infrastructure/Persistence/*`, `Application/GameManager.cs` |
-| 3.9 | Живучесть `CommandScheduler`: restart/Stop/Start, безопасный `CommandFailed`, один исполнитель на игру | 🔴 Высокий | ⏳ Ожидает | `@bloodherrzz` | `Application/CommandScheduler.cs`, `Application/Game.cs` |
+| 3.9 | Живучесть `CommandScheduler`: restart/Stop/Start, безопасный `CommandFailed`, один исполнитель на игру | 🔴 Высокий | ✅ Готово (PR) | `@bloodherrzz` | `Application/CommandScheduler.cs` (+ `InternalsVisibleTo` в csproj): per-run CTS (рестарт после `Stop`), самозачистка `_workerThread` в `RunLoop` (инвариант одного исполнителя), подписчики `CommandFailed` изолированы, `ExecuteNext` → `internal`; +4 теста |
 | 3.10 | Жизненный цикл `GameManager`: гонка `Dispose` vs `GetOrCreate` | 🟡 Средний | ⏳ Ожидает | `@bloodherrzz` | `Application/GameManager.cs`, `Application/Game.cs` |
 | 3.11 | Строгая семантика `CommandQueue`: unique entry id, `Remove`/FIFO, `CompleteAdding` | 🟡 Средний | ⏳ Ожидает | `@bloodherrzz` | `Application/CommandQueue.cs`, `Contracts/ICommandQueue.cs` |
 | 3.12 | Сериализация исходящих WebSocket-отправок | 🟡 Средний | ⏳ Ожидает | `@bloodherrzz` | `Infrastructure/WebSocketHandler.cs`, `Infrastructure/WebSocketEndpoint.cs` (в связке с 3.2) |
