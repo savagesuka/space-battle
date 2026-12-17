@@ -24,7 +24,7 @@ public class CommandMessageInterpreter
 
         var game = _games.GetOrCreate(message.GameId);
         var args = ConvertArgs(message.Args);
-        var command = game.InScope(_resolver.Resolve(message.Command, [game.GameItem, .. args]));
+        var command = game.InScope(new ResolveAndExecuteCommand(_resolver, message.Command, game.GameItem, args));
 
         new SendCommand(command, game.Queue).Execute();
     }
