@@ -186,12 +186,14 @@ public class GameStatePersistenceTests
             var game = manager.GetOrCreate("g1");
             game.GameItem.SetValue("Level", 5);
 
-            var lifetime = new FakeHostLifetime();
+            var firstLifetime = new FakeHostLifetime();
+            var secondLifetime = new FakeHostLifetime();
             var persistence = new GameStatePersistence(manager, new GameStateStore(), path);
-            persistence.Attach(lifetime);
+            persistence.Attach(firstLifetime);
+            persistence.Attach(secondLifetime);
 
-            lifetime.FireStopping();
-            lifetime.FireStopping();
+            firstLifetime.FireStopping();
+            secondLifetime.FireStopping();
 
             var restoreManager = new GameManager(new IocScope());
             new GameStatePersistence(restoreManager, new GameStateStore(), path).Load();
