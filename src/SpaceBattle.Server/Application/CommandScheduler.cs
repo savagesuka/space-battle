@@ -58,7 +58,12 @@ public class CommandScheduler : IDisposable
         }
 
         cts?.Cancel();
-        thread?.Join();
+
+        if (thread != null && !ReferenceEquals(thread, Thread.CurrentThread))
+        {
+            thread.Join();
+        }
+
         cts?.Dispose();
     }
 
@@ -142,7 +147,12 @@ public class CommandScheduler : IDisposable
         }
 
         cts?.Cancel();
-        thread?.Join();
+
+        if (thread != null && !ReferenceEquals(thread, Thread.CurrentThread))
+        {
+            thread.Join();
+        }
+
         cts?.Dispose();
     }
 }

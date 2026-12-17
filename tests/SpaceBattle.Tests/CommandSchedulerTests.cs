@@ -235,6 +235,46 @@ public class CommandSchedulerTests : IDisposable
         Assert.Equal(1, peak);
     }
 
+    [Fact]
+    public void Stop_FromWorkerCommand_DoesNotDeadlock_AndSchedulerStops()
+    {
+        var stopped = false;
+        _queue.Receive(new ActionCommand(() =>
+        {
+            _scheduler.Stop();
+            stopped = true;
+        }));
+
+        _scheduler.Start();
+
+        Assert.True(WaitUntil(() => stopped, 2000));
+
+        var executed = false;
+        _queue.Receive(new ActionCommand(() => executed = true));
+
+        Assert.False(WaitUntil(() => executed, 200));
+    }
+
+    [Fact]
+    public void Dispose_FromWorkerCommand_DoesNotDeadlock_AndSchedulerStops()
+    {
+        var disposed = false;
+        _queue.Receive(new ActionCommand(() =>
+        {
+            _scheduler.Dispose();
+            disposed = true;
+        }));
+
+        _scheduler.Start();
+
+        Assert.True(WaitUntil(() => disposed, 2000));
+
+        var executed = false;
+        _queue.Receive(new ActionCommand(() => executed = true));
+
+        Assert.False(WaitUntil(() => executed, 200));
+    }
+
     private static bool WaitUntil(Func<bool> condition, int timeoutMs)
     {
         var deadline = Environment.TickCount64 + timeoutMs;
