@@ -39,7 +39,7 @@
 
 | # | Задача | Приоритет | Статус | Исполнитель | Ключевые файлы |
 |---|--------|-----------|--------|-------------|----------------|
-| 3.1 | Транзакционность макрокоманд (rollback при ошибке) | 🔴 Высокий | ⏳ Ожидает | `@bloodherrzz` | `Core/Commands/MacroCommand.cs`, `Game/Rules/*`, `tests/SpaceBattle.Tests/MacroCommandTests.cs` |
+| 3.1 | Транзакционность макрокоманд (rollback при ошибке) | 🔴 Высокий | ✅ Готово (PR) | `@bloodherrzz` | Новый `Core/Commands/TransactionalCommand.cs` (снимок `IGameItem` → восстановление при ошибке, `AggregateException` при ошибке отката); `MacroCommandFactory` оборачивает макрос — API `MacroCommand`/`Create` не изменились; +5 тестов |
 | 3.2 | Ошибки и ответы клиенту по WebSocket | 🔴 Высокий | ⏳ Ожидает | `@bloodherrzz` | `Application/CommandScheduler.cs`, `Application/Serialization/*`, `Infrastructure/WebSocketHandler.cs`, `WebSocketEndpointTests.cs` |
 | 3.3 | Жизненный цикл игр и graceful shutdown | 🟡 Средний | ⏳ Ожидает | `@bloodherrzz` | `Application/Game.cs`, `Application/GameManager.cs`, `Infrastructure/WebSocketEndpoint.cs` (host), `Infrastructure/Persistence/*` |
 | 3.4 | Версионирование и миграция состояния игры | 🟡 Средний | ⏳ Ожидает | `@bloodherrzz` | `Infrastructure/Persistence/*`, `GameItemTests`/`GameStateStoreTests`/`GameStatePersistenceTests` |
