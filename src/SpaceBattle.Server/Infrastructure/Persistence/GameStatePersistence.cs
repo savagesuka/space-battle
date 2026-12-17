@@ -8,6 +8,7 @@ public class GameStatePersistence
     private readonly GameManager _manager;
     private readonly GameStateStore _store;
     private readonly string _path;
+    private int _shutdownCompleted;
 
     public GameStatePersistence(GameManager manager, GameStateStore store, string path)
     {
@@ -19,7 +20,24 @@ public class GameStatePersistence
     public void Attach(IHostApplicationLifetime lifetime)
     {
         lifetime.ApplicationStarted.Register(Load);
-        lifetime.ApplicationStopping.Register(Save);
+        lifetime.ApplicationStopping.Register(Shutdown);
+    }
+
+    private void Shutdown()
+    {
+        if (Interlocked.Exchange(ref _shutdownCompleted, 1) != 0)
+        {
+            return;
+        }
+
+        foreach (var game in _manager.Games)
+        {
+            game.Dispose();
+        }
+
+        Save();
+
+        _manager.Dispose();
     }
 
     public void Save()
