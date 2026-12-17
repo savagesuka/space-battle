@@ -8,32 +8,68 @@ public class GameManager : IDisposable
 {
     private readonly IocScope _rootScope;
     private readonly ConcurrentDictionary<string, Lazy<Game>> _games = new();
+    private readonly object _sync = new();
+    private bool _disposed;
 
     public GameManager(IocScope rootScope)
     {
         _rootScope = rootScope;
     }
 
-    public ICollection<Game> Games => _games.Values.Select(lazy => lazy.Value).ToList();
+    public ICollection<Game> Games
+    {
+        get
+        {
+            lock (_sync)
+            {
+                if (_disposed)
+                {
+                    return Array.Empty<Game>();
+                }
+
+                return _games.Values.Select(lazy => lazy.Value).ToList();
+            }
+        }
+    }
 
     public Game GetOrCreate(string id)
     {
-        var lazy = _games.GetOrAdd(
-            id,
-            gameId => new Lazy<Game>(
-                () => new Game(gameId, new GameItem(), _rootScope),
-                LazyThreadSafetyMode.ExecutionAndPublication));
+        lock (_sync)
+        {
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(nameof(GameManager));
+            }
 
-        return lazy.Value;
+            var lazy = _games.GetOrAdd(
+                id,
+                gameId => new Lazy<Game>(
+                    () => new Game(gameId, new GameItem(), _rootScope),
+                    LazyThreadSafetyMode.ExecutionAndPublication));
+
+            return lazy.Value;
+        }
     }
 
     public void Dispose()
     {
-        foreach (var lazy in _games.Values)
+        List<Game> games;
+
+        lock (_sync)
         {
-            lazy.Value.Dispose();
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            games = _games.Values.Select(lazy => lazy.Value).ToList();
+            _games.Clear();
         }
 
-        _games.Clear();
+        foreach (var game in games)
+        {
+            game.Dispose();
+        }
     }
 }

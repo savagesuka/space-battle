@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using SpaceBattle.Core;
 using SpaceBattle.Server.Application;
 using Xunit;
@@ -6,6 +7,22 @@ namespace SpaceBattle.Tests;
 
 public class GameManagerTests
 {
+    private static bool WaitUntil(Func<bool> condition, int timeoutMs)
+    {
+        var deadline = Environment.TickCount64 + timeoutMs;
+        while (Environment.TickCount64 < deadline)
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            Thread.Sleep(10);
+        }
+
+        return false;
+    }
+
     [Fact]
     public void GetOrCreate_SameId_ReturnsSameGame()
     {
@@ -55,5 +72,67 @@ public class GameManagerTests
         manager.Dispose();
 
         Assert.Empty(manager.Games);
+    }
+
+    [Fact]
+    public void Dispose_IsIdempotent_GetOrCreateAfterDisposeThrows_SchedulerStopped()
+    {
+        var manager = new GameManager(new IocScope());
+        var game = manager.GetOrCreate("g1");
+
+        manager.Dispose();
+        manager.Dispose();
+
+        Assert.Empty(manager.Games);
+        Assert.Throws<ObjectDisposedException>(() => manager.GetOrCreate("g1"));
+
+        var executed = false;
+        game.Queue.Receive(new ActionCommand(() => executed = true));
+
+        Assert.False(WaitUntil(() => executed, 200));
+    }
+
+    [Fact]
+    public async Task ConcurrentGetOrCreateAndDispose_NoLeakedSchedulers()
+    {
+        var manager = new GameManager(new IocScope());
+        var seed = manager.GetOrCreate("seed");
+
+        var unexpected = new ConcurrentQueue<Exception>();
+        var created = new ConcurrentDictionary<SpaceBattle.Server.Application.Game, byte>(ReferenceEqualityComparer.Instance);
+
+        var racers = Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+        {
+            for (var i = 0; i < 200; i++)
+            {
+                try
+                {
+                    created.TryAdd(manager.GetOrCreate($"g{i % 4}"), 0);
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    unexpected.Enqueue(ex);
+                }
+            }
+        })).ToArray();
+
+        manager.Dispose();
+
+        await Task.WhenAll(racers);
+
+        Assert.Empty(unexpected);
+        Assert.Throws<ObjectDisposedException>(() => manager.GetOrCreate("late"));
+        Assert.Empty(manager.Games);
+
+        var probeExecuted = false;
+        foreach (var game in created.Keys.Append(seed))
+        {
+            game.Queue.Receive(new ActionCommand(() => probeExecuted = true));
+        }
+
+        Assert.False(WaitUntil(() => probeExecuted, 200));
     }
 }
