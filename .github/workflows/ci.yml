@@ -2,7 +2,6 @@ name: CI Pipeline
 
 on:
   pull_request:
-    branches: [ main ]
     types: [ opened, synchronize, reopened ]
 
 permissions:
@@ -46,13 +45,13 @@ jobs:
       with:
         filename: TestResults/**/coverage.cobertura.xml
         badge: true
-        fail_below_min: false
+        fail_below_min: true
         format: markdown
-        hide_branch_rate: true
+        hide_branch_rate: false
         hide_complexity: true
         indicators: true
         output: both
-        thresholds: '0 0'
+        thresholds: '100 100'
 
     - name: Add Coverage PR Comment
       uses: thollander/actions-comment-pull-request@v2
