@@ -10,7 +10,17 @@ public class RegisterIoCDependencyMacroCommandFactory : ICommand
         Ioc.Resolve<ICommand>(
             "IoC.Register",
             "Commands.Macro",
-            (Func<object[], object>)(args => new MacroCommand((IEnumerable<ICommand>)args[0]))
+            (Func<object[], object>)(args =>
+            {
+                var macro = new MacroCommand((IEnumerable<ICommand>)args[0]);
+
+                if (args.Length > 1 && args[1] is IGameItem item)
+                {
+                    return new TransactionalCommand(macro, item);
+                }
+
+                return macro;
+            })
         ).Execute();
 
         Ioc.Resolve<ICommand>(

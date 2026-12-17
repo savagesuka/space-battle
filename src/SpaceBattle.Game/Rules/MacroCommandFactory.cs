@@ -14,8 +14,6 @@ public static class MacroCommandFactory
             .Select(name => Ioc.Resolve<ICommand>(name, gameItem))
             .ToArray();
 
-        var macro = Ioc.Resolve<ICommand>("Commands.Macro", (object)commands);
-
-        return new TransactionalCommand(macro, gameItem);
+        return Ioc.Resolve<ICommand>("Commands.Macro", (object)commands, gameItem);
     }
 }

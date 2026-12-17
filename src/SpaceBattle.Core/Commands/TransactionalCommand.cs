@@ -23,37 +23,49 @@ public class TransactionalCommand : ICommand
         }
         catch (Exception original)
         {
-            for (var i = 0; i < _items.Length; i++)
-            {
-                Restore(_items[i], backups[i], original);
-            }
-
+            RestoreAll(backups, original);
             throw;
         }
     }
 
-    private static void Restore(IGameItem item, IReadOnlyDictionary<string, object> backup, Exception original)
+    private void RestoreAll(IReadOnlyDictionary<string, object>[] backups, Exception original)
     {
-        try
+        List<Exception>? restoreErrors = null;
+
+        for (var i = 0; i < _items.Length; i++)
         {
-            var current = item.Snapshot();
-
-            foreach (var key in current.Keys)
+            try
             {
-                if (!backup.ContainsKey(key))
-                {
-                    item.RemoveValue(key);
-                }
+                Restore(_items[i], backups[i]);
             }
-
-            foreach (var pair in backup)
+            catch (Exception restoreError)
             {
-                item.SetValue(pair.Key, pair.Value);
+                (restoreErrors ??= new List<Exception>()).Add(restoreError);
             }
         }
-        catch (Exception restoreError)
+
+        if (restoreErrors != null)
         {
-            throw new AggregateException(original, restoreError);
+            restoreErrors.Insert(0, original);
+            throw new AggregateException(restoreErrors);
+        }
+    }
+
+    private static void Restore(IGameItem item, IReadOnlyDictionary<string, object> backup)
+    {
+        var current = item.Snapshot();
+
+        foreach (var key in current.Keys)
+        {
+            if (!backup.ContainsKey(key))
+            {
+                item.RemoveValue(key);
+            }
+        }
+
+        foreach (var pair in backup)
+        {
+            item.SetValue(pair.Key, pair.Value);
         }
     }
 }
