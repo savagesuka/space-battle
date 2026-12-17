@@ -58,9 +58,13 @@ public class GameStateStore
 
         root.TryGetProperty("Games", out var gamesElement);
 
-        return gamesElement.ValueKind == JsonValueKind.Array
-            ? JsonSerializer.Deserialize<List<GameSnapshot>>(gamesElement.GetRawText())!
-            : new List<GameSnapshot>();
+        if (gamesElement.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidOperationException(
+                "Unknown game state format: 'Games' must be an array of game snapshots.");
+        }
+
+        return JsonSerializer.Deserialize<List<GameSnapshot>>(gamesElement.GetRawText())!;
     }
 
     private sealed class GameStateDocument

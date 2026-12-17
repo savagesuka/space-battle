@@ -155,7 +155,7 @@ public class GameStateStoreTests
     }
 
     [Fact]
-    public void Load_VersionedWithoutGames_ReturnsEmpty()
+    public void Load_VersionedWithoutGames_Throws()
     {
         var path = Path.Combine(Path.GetTempPath(), $"nogames-{Guid.NewGuid():N}.json");
         var store = new GameStateStore();
@@ -164,7 +164,27 @@ public class GameStateStoreTests
         {
             File.WriteAllText(path, "{\"Version\":1}");
 
-            Assert.Empty(store.Load(path));
+            Assert.Throws<InvalidOperationException>(() => store.Load(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Load_GamesNotAnArray_Throws()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"notarray-{Guid.NewGuid():N}.json");
+        var store = new GameStateStore();
+
+        try
+        {
+            File.WriteAllText(path, "{\"Version\":1,\"Games\":{}}");
+
+            var error = Assert.Throws<InvalidOperationException>(() => store.Load(path));
+
+            Assert.Contains("Games", error.Message);
         }
         finally
         {

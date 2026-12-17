@@ -20,7 +20,30 @@ public sealed class StoredValue
 
     public object ToObject()
     {
-        var type = System.Type.GetType(Type)!;
-        return JsonSerializer.Deserialize(Data.GetRawText(), type)!;
+        return JsonSerializer.Deserialize(Data.GetRawText(), ResolveType(Type))!;
+    }
+
+    private static Type ResolveType(string storedType)
+    {
+        var type = System.Type.GetType(storedType);
+
+        if (type != null)
+        {
+            return type;
+        }
+
+        var fullName = storedType.Split(',')[0].Trim();
+
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            var candidate = assembly.GetType(fullName, false);
+
+            if (candidate != null)
+            {
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException($"Stored type '{storedType}' could not be resolved.");
     }
 }
