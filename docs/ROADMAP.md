@@ -39,7 +39,7 @@
 
 | # | Задача | Приоритет | Статус | Исполнитель | Ключевые файлы |
 |---|--------|-----------|--------|-------------|----------------|
-| 3.1 | Транзакционность макрокоманд (rollback при ошибке) | 🔴 Высокий | ⏳ Ожидает | `@bloodherrzz` | `Core/Commands/MacroCommand.cs`, `Game/Rules/*`, `tests/SpaceBattle.Tests/MacroCommandTests.cs` |
+| 3.1 | Транзакционность макрокоманд (rollback при ошибке) | 🔴 Высокий | ✅ Готово (PR #12) | `@bloodherrzz` | Файлы: **добавлено 1 / изменено 6 / удалено 0** (новый `TransactionalCommand.cs`; `MacroCommandFactory.cs` + `RegisterIoCDependencyMacroCommandFactory.cs` — единственные точки, где известен `IGameItem`, без их правки транзакционность не провести через `Commands.Macro`; тесты и доки). Сделано: снимок → восстановление, транзакционны все пути с `IGameItem` (`Macro.Create`, `Commands.Macro` c предметом); откат собирает `AggregateException` из исходной ошибки и **всех** ошибок восстановления; границы (резолв без предмета, `new MacroCommand`) зафиксированы тестами; ограничение поверхностного снимка — тестом in-place мутации |
 | 3.2 | Ошибки и ответы клиенту по WebSocket | 🔴 Высокий | ⏳ Ожидает | `@bloodherrzz` | `Application/CommandScheduler.cs`, `Application/Serialization/*`, `Infrastructure/WebSocketHandler.cs`, `WebSocketEndpointTests.cs` |
 | 3.3 | Жизненный цикл игр и graceful shutdown | 🟡 Средний | ⏳ Ожидает | `@bloodherrzz` | `Application/Game.cs`, `Application/GameManager.cs`, `Infrastructure/WebSocketEndpoint.cs` (host), `Infrastructure/Persistence/*` |
 | 3.4 | Версионирование и миграция состояния игры | 🟡 Средний | ⏳ Ожидает | `@bloodherrzz` | `Infrastructure/Persistence/*`, `GameItemTests`/`GameStateStoreTests`/`GameStatePersistenceTests` |

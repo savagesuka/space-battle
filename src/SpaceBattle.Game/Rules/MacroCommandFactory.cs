@@ -14,6 +14,6 @@ public static class MacroCommandFactory
             .Select(name => Ioc.Resolve<ICommand>(name, gameItem))
             .ToArray();
 
-        return Ioc.Resolve<ICommand>("Commands.Macro", (object)commands);
+        return Ioc.Resolve<ICommand>("Commands.Macro", (object)commands, gameItem);
     }
 }
