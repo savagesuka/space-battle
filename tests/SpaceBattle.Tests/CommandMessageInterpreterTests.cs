@@ -145,6 +145,21 @@ public class CommandMessageInterpreterTests
     }
 
     [Fact]
+    public void Interpret_AfterManagerClosed_IgnoresMessage_WithoutThrowing()
+    {
+        var manager = new GameManager(new IocScope());
+        manager.Dispose();
+
+        var interpreter = new CommandMessageInterpreter(manager, new TestCommandResolver());
+        var message = CommandMessageSerializer.TryParse(
+            "{\"command\":\"InterpreterTests.GameCommand\",\"gameId\":\"g1\"}")!;
+
+        interpreter.Interpret(message);
+
+        Assert.Empty(manager.Games);
+    }
+
+    [Fact]
     public void Interpret_WithoutGameId_DoesNothing()
     {
         var manager = new GameManager(new IocScope());

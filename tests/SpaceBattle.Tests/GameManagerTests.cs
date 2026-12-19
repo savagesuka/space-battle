@@ -7,6 +7,23 @@ namespace SpaceBattle.Tests;
 
 public class GameManagerTests
 {
+    [Fact]
+    public void CloseForShutdown_ReturnsGames_BlocksFurtherCreation_IsIdempotent()
+    {
+        var manager = new GameManager(new IocScope());
+        var game = manager.GetOrCreate("g1");
+
+        var closed = Assert.Single(manager.CloseForShutdown());
+
+        Assert.Same(game, closed);
+        Assert.Empty(manager.Games);
+        Assert.Throws<ObjectDisposedException>(() => manager.GetOrCreate("g2"));
+
+        manager.Dispose();
+
+        Assert.Empty(manager.CloseForShutdown());
+    }
+
     private static bool WaitUntil(Func<bool> condition, int timeoutMs)
     {
         var deadline = Environment.TickCount64 + timeoutMs;

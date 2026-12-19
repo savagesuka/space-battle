@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Hosting;
 using SpaceBattle.Core;
 using SpaceBattle.Server.Application;
@@ -234,6 +235,83 @@ public class GameStatePersistenceTests
             new GameStatePersistence(restoreManager, new GameStateStore(), path).Load();
 
             Assert.Empty(restoreManager.Games);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Shutdown_RaceWithGetOrCreate_AllCreatedGamesSaved_SchedulersStopped()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"race-{Guid.NewGuid():N}.json");
+
+        try
+        {
+            var manager = new GameManager(new IocScope());
+            var lifetime = new FakeHostLifetime();
+            var persistence = new GameStatePersistence(manager, new GameStateStore(), path);
+            persistence.Attach(lifetime);
+
+            var createdIds = new ConcurrentDictionary<string, byte>();
+            var createdGames = new ConcurrentDictionary<string, SpaceBattle.Server.Application.Game>();
+            var unexpected = new ConcurrentQueue<Exception>();
+
+            var racers = Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+            {
+                for (var i = 0; i < 200; i++)
+                {
+                    var id = $"g{i % 4}";
+
+                    try
+                    {
+                        var game = manager.GetOrCreate(id);
+                        createdIds.TryAdd(id, 0);
+                        createdGames.TryAdd(id, game);
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                    }
+                    catch (Exception ex)
+                    {
+                        unexpected.Enqueue(ex);
+                    }
+                }
+            })).ToArray();
+
+            var stopper = Task.Run(() => lifetime.FireStopping());
+
+            await Task.WhenAll(racers.Concat([stopper]));
+
+            Assert.Empty(unexpected);
+            Assert.Empty(manager.Games);
+            Assert.Throws<ObjectDisposedException>(() => manager.GetOrCreate("late"));
+
+            var restoredManager = new GameManager(new IocScope());
+            new GameStatePersistence(restoredManager, new GameStateStore(), path).Load();
+            var restoredGames = restoredManager.Games.ToList();
+            try
+            {
+                Assert.Subset(
+                    restoredGames.Select(game => game.Id).ToHashSet(),
+                    createdIds.Keys.ToHashSet());
+            }
+            finally
+            {
+                foreach (var game in restoredGames)
+                {
+                    game.Dispose();
+                }
+            }
+
+            var probeExecuted = false;
+            foreach (var game in createdGames.Values)
+            {
+                game.Queue.Receive(new ActionCommand(() => probeExecuted = true));
+            }
+
+            Assert.False(WaitUntil(() => probeExecuted, 200));
         }
         finally
         {

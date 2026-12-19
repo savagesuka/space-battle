@@ -30,19 +30,26 @@ public class GameStatePersistence
             return;
         }
 
-        foreach (var game in _manager.Games)
+        var games = _manager.CloseForShutdown();
+
+        foreach (var game in games)
         {
             game.Dispose();
         }
 
-        Save();
+        SaveGames(games);
 
         _manager.Dispose();
     }
 
     public void Save()
     {
-        var snapshots = _manager.Games.Select(game => new GameSnapshot
+        SaveGames(_manager.Games);
+    }
+
+    private void SaveGames(IEnumerable<SpaceBattle.Server.Application.Game> games)
+    {
+        var snapshots = games.Select(game => new GameSnapshot
         {
             Id = game.Id,
             Values = game.GameItem.Snapshot()

@@ -169,3 +169,19 @@
 - Новый PR (3.3, частично): `ApplicationStopping` → остановить планировщики игр → `Save` итогового снимка → освободить `GameManager`, идемпотентно (`Interlocked`); тесты с fake `IHostApplicationLifetime`; ROADMAP 3.3 помечен частично, остаток зафиксирован.
 - Проверка статического `Ioc`: только composition root `WebSocketServerHost.CreateApplication` и адаптер `IocCommandResolver` — зафиксировано в ADR/HANDOFF; `InSeparateScopeCommand` не переписывался.
 - Все проверки локально: `dotnet build`, `dotnet test`, `dotnet format --verify-no-changes`, покрытие 100% line/branch; PR не мержились.
+
+## 2026-12-18 — Ревью PR #17 и подготовка к мерджу (замечания тимлида)
+
+**Промпт пользователя (ключевые запросы):**
+> 1) Атомарный shutdown-gate в GameManager (используй lock _sync и _disposed из PR #15): Shutdown перебирает manager.Games, но не запрещает конкурентный GetOrCreate — сделай CloseForShutdown: под lock выставить _disposed, забрать все Game, очистить словарь, вернуть список; Dispose не должен дублировать
+> 2) GameStatePersistence.Shutdown: CloseForShutdown → game.Dispose() → сохранить состояние из ЭТОГО списка (SaveGames(IEnumerable<Game>)), не из _manager.Games; без игр файл всё равно пишется; повторный Shutdown не ломает файл; Save() публичный не ломай; Load не трогай
+> 3) CommandMessageInterpreter: GetOrCreate во время/после закрытия кидает ObjectDisposedException — оберни в try/catch и игнорируй сообщение; другие исключения не глотай; тесты
+> 4) Тесты: детерминированный гоночный GetOrCreate vs Shutdown (созданные игры в файле, планировщики остановлены, только ObjectDisposedException), идемпотентность, пустой первый Shutdown, Load после Save
+> и подготовь его к мерджу
+
+**Результат:**
+- PR #17 дополнен: `GameManager.CloseForShutdown()` — атомарный gate под `_sync` (изымает игры и запрещает создание одной критической секцией); `Dispose` переиспользует gate без дублирования.
+- `GameStatePersistence.Shutdown`: gate → остановка планировщиков → `SaveGames` из изъятого списка (публичный `Save()` делегирует туда же) → `_manager.Dispose()`; без игр первый Shutdown пишет пустой документ; Interlocked-guard сохранён.
+- `CommandMessageInterpreter.Interpret`: `catch (ObjectDisposedException)` — сообщение в shutdown-окне игнорируется, соединение не роняется; прочие исключения идут в существующую обработку.
+- Тесты: gate (возврат игр, блокировка `GetOrCreate`, идемпотентность), интерпретатор при закрытом менеджере, детерминированный race `GetOrCreate` vs `Shutdown` (8×200 против остановки; все созданные игры в сохранённом файле — Assert.Subset; пробы в очередях не исполняются; только `ObjectDisposedException`), пустой первый Shutdown, повторный FireStopping через второй lifetime.
+- Ветка ребейзнута на актуальный `main` (включая PR #11–#16), доки развязаны; локально: format/build/test/coverage 100%.
