@@ -51,23 +51,25 @@ public class GameManager : IDisposable
         }
     }
 
-    public void Dispose()
+    public IReadOnlyList<Game> CloseForShutdown()
     {
-        List<Game> games;
-
         lock (_sync)
         {
             if (_disposed)
             {
-                return;
+                return Array.Empty<Game>();
             }
 
             _disposed = true;
-            games = _games.Values.Select(lazy => lazy.Value).ToList();
+            var games = _games.Values.Select(lazy => lazy.Value).ToList();
             _games.Clear();
+            return games;
         }
+    }
 
-        foreach (var game in games)
+    public void Dispose()
+    {
+        foreach (var game in CloseForShutdown())
         {
             game.Dispose();
         }

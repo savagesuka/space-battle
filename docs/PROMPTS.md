@@ -123,3 +123,65 @@
 - В `ROADMAP.md` добавлены задачи этапа 3: 3.7 (deferred resolve в scope игры), 3.8 (потокобезопасный `GameItem` и порядок Save), 3.9 (живучесть `CommandScheduler`), 3.10 (гонка `GameManager.Dispose`/`GetOrCreate`), 3.11 (строгая семантика `CommandQueue`), 3.12 (сериализация исходящих WebSocket-отправок).
 - В `HANDOFF.md`/`ROLES.md` отражены ограничения и актуальный статус PR #8/#9/#10.
 - В `PROMPTS.md` добавлена инструкция «Как передать проект нейросети @bloodherrzz» и готовое сообщение для чата.
+
+## 2026-12-17 — Старт сессии ИИ-ассистента @bloodherrzz (этап 3)
+
+**Промпт пользователя (стартовый, дословно из раздела выше):**
+> Ты — ИИ-ассистент разработчика @bloodherrzz в проекте Space Battle (C# / .NET 9, xUnit, Moq, Roslyn). Репозиторий: https://github.com/savagesuka/space-battle, актуальная ветка main. Перед любыми изменениями обязательно прочитай документы в таком порядке: 1. docs/ROLES.md — роли, зоны ответственности, правила работы, Definition of Done. 2. docs/ROADMAP.md — задачи; твои задачи в разделе «Этап 3». 3. docs/HANDOFF.md — архитектура, состояние кода. 4. docs/ADR.md — принятые архитектурные решения. ... Возьми ОДНУ задачу этапа 3 ... Сначала выведи краткий план выбранной задачи и список файлов, которые планируешь изменить. Не начинай писать код, пока план не согласован.
+
+**Промпт пользователя (согласование):**
+> одобряю
+
+**Результат:**
+- Выбрана задача 3.9 (живучесть `CommandScheduler`), план согласован.
+- PR #11: per-run CTS (рестарт после `Stop`), самозачистка `_workerThread` в `RunLoop` (инвариант одного исполнителя), изоляция подписчиков `CommandFailed` (`GetInvocationList` + try/catch), `ExecuteNext` → `internal` + `InternalsVisibleTo`; +6 тестов; 100% line/branch; ADR-запись.
+
+## 2026-12-17/18 — Серия задач этапа 3 (по одной за PR)
+
+**Промпты пользователя (ключевые запросы):**
+> продолжай
+> да
+> делаем по задаче за PR. нельзя смешивать разные задачи в одном PR
+> Задание от тимлида: Делай дальше таски все которые у тебя есть и которые он сможет сделать от маина текущего, а не от новых им созданных пул реквестов
+
+**Результат (каждая — отдельная ветка от main, отдельный PR, 100% line/branch, ADR-запись, доки обновлены):**
+- **PR #12 (3.1):** `TransactionalCommand` — снимок `IGameItem` → восстановление при ошибке; обёртка в `MacroCommandFactory`; `AggregateException` при ошибке отката; границы задокументированы.
+- **PR #13 (3.8):** `GameItem` на `ConcurrentDictionary` (публичная семантика сохранена); стресс-тест 10 потоков (запись/чтение/удаление/снимок); порядок остановки отнесён к 3.3.
+- **PR #14 (3.7):** `ResolveAndExecuteCommand` — отложенный резолв в scope игры на потоке планировщика; тесты game-scope-only, root-fallback, ошибка резолва → `CommandFailed`.
+- **PR #15 (3.10):** `_disposed` под `_sync` в `GameManager`; `GetOrCreate` после `Dispose` → `ObjectDisposedException`; снапшот+очистка под lock, остановка игр вне lock; гоночный тест без утечек планировщиков.
+- **PR #16 (3.4):** версионированный корень `{ "Version": 1, "Games": [...] }`; legacy-массив читается как v0 (миграция); неизвестная версия/формат → понятное `InvalidOperationException`.
+
+## 2026-12-18 — Ревью-требования преподавателя по PR #11–#16 и доработки
+
+**Промпт пользователя (ключевые запросы):**
+> Учёт требований преподавателя: в ROADMAP для каждой задачи — статистика файлов «добавлено/изменено/удалено» и обоснование правок существующих; в PROMPTS.md — все промпты для защиты
+> Транзакционность макрокоманд: транзакционность во всех путях с IGameItem; откат восстанавливает ВСЕ items, ошибки собираются в AggregateException; ADR — соответствие двухфазному коммиту и ограничения снимка
+> CommandScheduler: self-join — Stop/Dispose из команды планировщика не должны тупиковать
+> Shutdown: при ApplicationStopping — остановить планировщики → сохранить → освободить; интерпретатор не должен ронять соединение при ObjectDisposedException
+> Персистентность: Games не-массив → понятная ошибка; переносимость StoredValue.Type с fallback-разрешением и обратной совместимостью
+> Проверь, что статического Ioc в Application/Infrastructure нет, кроме адаптера и composition root; InSeparateScopeCommand не переписывай — лекционный паттерн
+> Покрытие 100% line/branch/method, формат, сборка; САМ PR НЕ МЕРДЖ
+
+**Результат:**
+- PR #11 дополнен: `Stop`/`Dispose` пропускают `Join` при `ReferenceEquals(thread, Thread.CurrentThread)` — self-call без тупика; +2 теста; ADR дополнен.
+- PR #12 дополнен: транзакционность проведена через регистрацию `"Commands.Macro"` (необязательный аргумент `IGameItem`, старые вызовы без item работают как прежде); откат восстанавливает все предметы, `AggregateException` собирает исходную ошибку и все ошибки восстановления; тесты границ и in-place мутации (ограничение снимка); ADR — соответствие лекционной транзакционности.
+- PR #16 дополнен: `Games` отсутствует/не-массив → `InvalidOperationException` с описанием формата; `StoredValue.ResolveType` — `Type.GetType` → fallback по полному имени среди загруженных сборок → понятная ошибка; формат записи не менялся (обратная совместимость v1); новый `StoredValueTests`.
+- Новый PR (3.3, частично): `ApplicationStopping` → остановить планировщики игр → `Save` итогового снимка → освободить `GameManager`, идемпотентно (`Interlocked`); тесты с fake `IHostApplicationLifetime`; ROADMAP 3.3 помечен частично, остаток зафиксирован.
+- Проверка статического `Ioc`: только composition root `WebSocketServerHost.CreateApplication` и адаптер `IocCommandResolver` — зафиксировано в ADR/HANDOFF; `InSeparateScopeCommand` не переписывался.
+- Все проверки локально: `dotnet build`, `dotnet test`, `dotnet format --verify-no-changes`, покрытие 100% line/branch; PR не мержились.
+
+## 2026-12-18 — Ревью PR #17 и подготовка к мерджу (замечания тимлида)
+
+**Промпт пользователя (ключевые запросы):**
+> 1) Атомарный shutdown-gate в GameManager (используй lock _sync и _disposed из PR #15): Shutdown перебирает manager.Games, но не запрещает конкурентный GetOrCreate — сделай CloseForShutdown: под lock выставить _disposed, забрать все Game, очистить словарь, вернуть список; Dispose не должен дублировать
+> 2) GameStatePersistence.Shutdown: CloseForShutdown → game.Dispose() → сохранить состояние из ЭТОГО списка (SaveGames(IEnumerable<Game>)), не из _manager.Games; без игр файл всё равно пишется; повторный Shutdown не ломает файл; Save() публичный не ломай; Load не трогай
+> 3) CommandMessageInterpreter: GetOrCreate во время/после закрытия кидает ObjectDisposedException — оберни в try/catch и игнорируй сообщение; другие исключения не глотай; тесты
+> 4) Тесты: детерминированный гоночный GetOrCreate vs Shutdown (созданные игры в файле, планировщики остановлены, только ObjectDisposedException), идемпотентность, пустой первый Shutdown, Load после Save
+> и подготовь его к мерджу
+
+**Результат:**
+- PR #17 дополнен: `GameManager.CloseForShutdown()` — атомарный gate под `_sync` (изымает игры и запрещает создание одной критической секцией); `Dispose` переиспользует gate без дублирования.
+- `GameStatePersistence.Shutdown`: gate → остановка планировщиков → `SaveGames` из изъятого списка (публичный `Save()` делегирует туда же) → `_manager.Dispose()`; без игр первый Shutdown пишет пустой документ; Interlocked-guard сохранён.
+- `CommandMessageInterpreter.Interpret`: `catch (ObjectDisposedException)` — сообщение в shutdown-окне игнорируется, соединение не роняется; прочие исключения идут в существующую обработку.
+- Тесты: gate (возврат игр, блокировка `GetOrCreate`, идемпотентность), интерпретатор при закрытом менеджере, детерминированный race `GetOrCreate` vs `Shutdown` (8×200 против остановки; все созданные игры в сохранённом файле — Assert.Subset; пробы в очередях не исполняются; только `ObjectDisposedException`), пустой первый Shutdown, повторный FireStopping через второй lifetime.
+- Ветка ребейзнута на актуальный `main` (включая PR #11–#16), доки развязаны; локально: format/build/test/coverage 100%.

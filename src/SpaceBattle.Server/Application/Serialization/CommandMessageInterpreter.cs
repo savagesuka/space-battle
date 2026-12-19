@@ -22,7 +22,17 @@ public class CommandMessageInterpreter
             return;
         }
 
-        var game = _games.GetOrCreate(message.GameId);
+        Game game;
+
+        try
+        {
+            game = _games.GetOrCreate(message.GameId);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
         var args = ConvertArgs(message.Args);
         var command = game.InScope(new ResolveAndExecuteCommand(_resolver, message.Command, game.GameItem, args));
 
