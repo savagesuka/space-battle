@@ -121,7 +121,7 @@ public class CommandQueueTests
     }
 
     [Fact]
-    public void Receive_SameCommandTwice_TakesItOnce()
+    public void Receive_SameCommandTwice_EnqueuesTwoEntries()
     {
         var queue = new CommandQueue();
         var command = new ActionCommand(() => { });
@@ -129,8 +129,11 @@ public class CommandQueueTests
         queue.Receive(command);
         queue.Receive(command);
 
-        Assert.True(queue.TryTake(out var taken));
-        Assert.Same(command, taken);
+        Assert.Equal(2, queue.Count);
+        Assert.True(queue.TryTake(out var first));
+        Assert.Same(command, first);
+        Assert.True(queue.TryTake(out var second));
+        Assert.Same(command, second);
         Assert.False(queue.TryTake(out _));
     }
 
