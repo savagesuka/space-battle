@@ -3,10 +3,10 @@ namespace SpaceBattle.Server.Application;
 public class CommandScheduler : IDisposable
 {
     private readonly ICommandQueue _queue;
-    private readonly CancellationTokenSource _cts = new();
     private readonly object _sync = new();
 
     private Thread? _workerThread;
+    private CancellationTokenSource? _runCts;
     private bool _disposed;
 
     public event Action<ICommand, Exception>? CommandFailed;
@@ -30,7 +30,9 @@ public class CommandScheduler : IDisposable
                 return;
             }
 
-            _workerThread = new Thread(() => RunLoop(_cts.Token))
+            var cts = new CancellationTokenSource();
+            _runCts = cts;
+            _workerThread = new Thread(() => RunLoop(cts.Token))
             {
                 IsBackground = true,
             };
@@ -41,6 +43,7 @@ public class CommandScheduler : IDisposable
     public void Stop()
     {
         Thread? thread;
+        CancellationTokenSource? cts;
 
         lock (_sync)
         {
@@ -49,15 +52,22 @@ public class CommandScheduler : IDisposable
                 return;
             }
 
-            _cts.Cancel();
+            cts = _runCts;
+            _runCts = null;
             thread = _workerThread;
-            _workerThread = null;
         }
 
-        thread?.Join();
+        cts?.Cancel();
+
+        if (thread != null && !ReferenceEquals(thread, Thread.CurrentThread))
+        {
+            thread.Join();
+        }
+
+        cts?.Dispose();
     }
 
-    public bool ExecuteNext()
+    internal bool ExecuteNext()
     {
         if (!_queue.TryTake(out var command))
         {
@@ -70,20 +80,30 @@ public class CommandScheduler : IDisposable
 
     private void RunLoop(CancellationToken token)
     {
-        while (true)
+        try
         {
-            ICommand command;
-
-            try
+            while (true)
             {
-                command = _queue.Take(token);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
+                ICommand command;
 
-            Execute(command);
+                try
+                {
+                    command = _queue.Take(token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+
+                Execute(command);
+            }
+        }
+        finally
+        {
+            lock (_sync)
+            {
+                _workerThread = null;
+            }
         }
     }
 
@@ -95,13 +115,23 @@ public class CommandScheduler : IDisposable
         }
         catch (Exception ex)
         {
-            CommandFailed?.Invoke(command, ex);
+            foreach (var handler in CommandFailed?.GetInvocationList() ?? Array.Empty<Delegate>())
+            {
+                try
+                {
+                    ((Action<ICommand, Exception>)handler)(command, ex);
+                }
+                catch
+                {
+                }
+            }
         }
     }
 
     public void Dispose()
     {
         Thread? thread;
+        CancellationTokenSource? cts;
 
         lock (_sync)
         {
@@ -111,12 +141,18 @@ public class CommandScheduler : IDisposable
             }
 
             _disposed = true;
-            _cts.Cancel();
+            cts = _runCts;
+            _runCts = null;
             thread = _workerThread;
-            _workerThread = null;
         }
 
-        thread?.Join();
-        _cts.Dispose();
+        cts?.Cancel();
+
+        if (thread != null && !ReferenceEquals(thread, Thread.CurrentThread))
+        {
+            thread.Join();
+        }
+
+        cts?.Dispose();
     }
 }

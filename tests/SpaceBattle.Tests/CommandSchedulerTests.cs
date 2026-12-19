@@ -141,6 +141,140 @@ public class CommandSchedulerTests : IDisposable
         _scheduler.Dispose();
     }
 
+    [Fact]
+    public void Start_AfterStop_RestartsWorker()
+    {
+        var firstRun = 0;
+        _queue.Receive(new ActionCommand(() => firstRun++));
+
+        _scheduler.Start();
+        Assert.True(WaitUntil(() => firstRun == 1, 2000));
+        _scheduler.Stop();
+
+        var restarted = 0;
+        _scheduler.Start();
+        _queue.Receive(new ActionCommand(() => restarted++));
+
+        Assert.True(WaitUntil(() => restarted == 1, 2000));
+        _scheduler.Stop();
+    }
+
+    [Fact]
+    public void ConcurrentStartAndStop_SchedulerRemainsFunctional()
+    {
+        Parallel.For(0, 100, i =>
+        {
+            if (i % 2 == 0)
+            {
+                _scheduler.Start();
+            }
+            else
+            {
+                _scheduler.Stop();
+            }
+        });
+
+        _scheduler.Stop();
+
+        var executed = 0;
+        _scheduler.Start();
+        _queue.Receive(new ActionCommand(() => Interlocked.Increment(ref executed)));
+
+        Assert.True(WaitUntil(() => executed == 1, 2000));
+        _scheduler.Stop();
+    }
+
+    [Fact]
+    public void CommandFailed_HandlerThrows_SchedulerSurvivesAndOtherHandlersStillInvoked()
+    {
+        var secondHandlerInvoked = false;
+        _scheduler.CommandFailed += (_, _) => throw new InvalidOperationException("handler");
+        _scheduler.CommandFailed += (_, _) => secondHandlerInvoked = true;
+
+        var executed = false;
+        _queue.Receive(new ActionCommand(() => throw new InvalidOperationException("boom")));
+        _queue.Receive(new ActionCommand(() => executed = true));
+
+        _scheduler.Start();
+
+        Assert.True(WaitUntil(() => executed && secondHandlerInvoked, 2000));
+        _scheduler.Stop();
+    }
+
+    [Fact]
+    public void Worker_ExecutesCommands_StrictlySequentially()
+    {
+        const int total = 20;
+        var current = 0;
+        var peak = 0;
+        var executedCount = 0;
+
+        for (var i = 0; i < total; i++)
+        {
+            _queue.Receive(new ActionCommand(() =>
+            {
+                var entered = Interlocked.Increment(ref current);
+
+                int observed;
+                while ((observed = Volatile.Read(ref peak)) < entered)
+                {
+                    Interlocked.CompareExchange(ref peak, entered, observed);
+                }
+
+                Thread.Sleep(1);
+                Interlocked.Decrement(ref current);
+                Interlocked.Increment(ref executedCount);
+            }));
+        }
+
+        _scheduler.Start();
+
+        Assert.True(WaitUntil(() => executedCount == total, 5000));
+        _scheduler.Stop();
+
+        Assert.Equal(1, peak);
+    }
+
+    [Fact]
+    public void Stop_FromWorkerCommand_DoesNotDeadlock_AndSchedulerStops()
+    {
+        var stopped = false;
+        _queue.Receive(new ActionCommand(() =>
+        {
+            _scheduler.Stop();
+            stopped = true;
+        }));
+
+        _scheduler.Start();
+
+        Assert.True(WaitUntil(() => stopped, 2000));
+
+        var executed = false;
+        _queue.Receive(new ActionCommand(() => executed = true));
+
+        Assert.False(WaitUntil(() => executed, 200));
+    }
+
+    [Fact]
+    public void Dispose_FromWorkerCommand_DoesNotDeadlock_AndSchedulerStops()
+    {
+        var disposed = false;
+        _queue.Receive(new ActionCommand(() =>
+        {
+            _scheduler.Dispose();
+            disposed = true;
+        }));
+
+        _scheduler.Start();
+
+        Assert.True(WaitUntil(() => disposed, 2000));
+
+        var executed = false;
+        _queue.Receive(new ActionCommand(() => executed = true));
+
+        Assert.False(WaitUntil(() => executed, 200));
+    }
+
     private static bool WaitUntil(Func<bool> condition, int timeoutMs)
     {
         var deadline = Environment.TickCount64 + timeoutMs;
