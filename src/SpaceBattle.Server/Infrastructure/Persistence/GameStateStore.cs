@@ -1,10 +1,16 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SpaceBattle.Server.Infrastructure.Persistence;
 
 public class GameStateStore
 {
-    private const int CurrentVersion = 1;
+    private const int CurrentVersion = 2;
+
+    private static readonly JsonSerializerOptions SaveOptions = new()
+    {
+        Converters = { new UndefinedSafeJsonElementConverter() },
+    };
 
     public void Save(string path, IEnumerable<GameSnapshot> games)
     {
@@ -14,7 +20,7 @@ public class GameStateStore
             Games = games.ToArray(),
         };
 
-        File.WriteAllText(path, JsonSerializer.Serialize(document));
+        File.WriteAllText(path, JsonSerializer.Serialize(document, SaveOptions));
     }
 
     public IReadOnlyList<GameSnapshot> Load(string path)
@@ -38,7 +44,7 @@ public class GameStateStore
 
     private static List<GameSnapshot> MigrateFromUnversioned(JsonElement root)
     {
-        return JsonSerializer.Deserialize<List<GameSnapshot>>(root.GetRawText())!;
+        return JsonSerializer.Deserialize<List<GameSnapshot>>(root.GetRawText(), SaveOptions)!;
     }
 
     private static List<GameSnapshot> ParseVersioned(JsonElement root)
@@ -50,10 +56,10 @@ public class GameStateStore
 
         var version = versionElement.GetInt32();
 
-        if (version != CurrentVersion)
+        if (version is not (1 or 2))
         {
             throw new InvalidOperationException(
-                $"Game state version {version} is not supported: this build supports version {CurrentVersion}.");
+                $"Game state version {version} is not supported: this build supports versions 1 and 2.");
         }
 
         root.TryGetProperty("Games", out var gamesElement);
@@ -64,7 +70,7 @@ public class GameStateStore
                 "Unknown game state format: 'Games' must be an array of game snapshots.");
         }
 
-        return JsonSerializer.Deserialize<List<GameSnapshot>>(gamesElement.GetRawText())!;
+        return JsonSerializer.Deserialize<List<GameSnapshot>>(gamesElement.GetRawText(), SaveOptions)!;
     }
 
     private sealed class GameStateDocument
@@ -72,5 +78,25 @@ public class GameStateStore
         public int Version { get; set; }
 
         public GameSnapshot[] Games { get; set; } = Array.Empty<GameSnapshot>();
+    }
+
+    private sealed class UndefinedSafeJsonElementConverter : JsonConverter<JsonElement>
+    {
+        public override JsonElement Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return JsonSerializer.Deserialize<JsonElement>(ref reader);
+        }
+
+        public override void Write(Utf8JsonWriter writer, JsonElement value, JsonSerializerOptions options)
+        {
+            if (value.ValueKind == JsonValueKind.Undefined)
+            {
+                writer.WriteNullValue();
+            }
+            else
+            {
+                value.WriteTo(writer);
+            }
+        }
     }
 }
