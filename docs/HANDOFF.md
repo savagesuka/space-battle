@@ -65,7 +65,7 @@ docs/                          # ROLES, ROADMAP, HANDOFF, ADR, PROMPTS
 - **`Game`:** `Id`, `GameItem`, собственный `IocScope` (создаётся от переданного parent в конструкторе, без `Ioc`), собственная `Queue` (регистрируется в своём scope под ключом `"Game.Queue"`), собственный `CommandScheduler` (стартует в конструкторе, гасится в `Dispose`). `InScope(command)` оборачивает команду в `InSeparateScopeCommand`.
 - **`GameManager`:** `ConcurrentDictionary<string, Lazy<Game>>` с `LazyThreadSafetyMode.ExecutionAndPublication` — ровно один `Game` на id; `Games` разворачивает `Lazy.Value`; `Dispose` гасит игры и очищает реестр.
 - **WebSocket:** `Infrastructure/WebSocketEndpoint` (`/ws`): не-WebSocket запрос → 400; иначе `AcceptWebSocketAsync` → `CommandMessageInterpreter` берётся из DI (`context.RequestServices`). `WebSocketHandler`: Text → `CommandMessageSerializer.TryParse` → `Interpret`; Binary игнорируется; Close → `CloseOutputAsync`. `WebSocketServerHost.CreateApplication(args, statePath)` — composition root: root scope из `Ioc`, `GameManager`, `CommandMessageInterpreter(GameManager, IocCommandResolver)`, `GameStatePersistence`, регистрация интерпретатора в DI, `UseWebSockets`, map endpoint.
-- **Формат сообщения:** `{ "command": "Commands.Move", "gameId": "g1", "args": [...] }` (keys case-insensitive). `CommandMessageInterpreter`: без `gameId` — no-op; иначе `games.GetOrCreate(gameId)`, args конвертируются (`string`, `long`/`double`, `bool`, `null`, object/array → raw JSON строка), команда резолвится через `ICommandResolver` с аргументами `[game.GameItem, ...args]`, оборачивается `game.InScope(...)` и кладётся в `game.Queue` через `SendCommand`.
+- **Формат сообщения:** `{ "command": "Commands.Move", "gameId": "g1", "args": [...] }` (keys case-insensitive). `CommandMessageInterpreter`: без `gameId` — no-op; иначе `games.GetOrCreate(gameId)`, args конвертируются (`string`, `long`/`double`, `bool`, `null`, object/array → raw JSON строка), в очередь кладётся `ResolveAndExecuteCommand` (резолв через `ICommandResolver` **отложен** до исполнения), обёрнутая `game.InScope(...)`, через `SendCommand`.
 - **Персистентность:** `GameStatePersistence(manager, GameStateStore, path)`; `Attach(IHostApplicationLifetime)` вешает `Load` на `ApplicationStarted` и `Save` на `ApplicationStopping`. `GameStateStore` — JSON-файл (`game-state.json` по умолчанию, путь можно передать в `CreateApplication`). `StoredValue` хранит `Type` (`AssemblyQualifiedName`) + JSON `Data`; `GameSnapshot` — `Id` + словарь свойств. `Load` создаёт/находит игры и восстанавливает `GameItem` (у восстановленных игр автоматически стартует планировщик).
 - **Адаптеры (этап 1):** шаблоны `src/SpaceBattle.Core/Adapters/Templates/*.txt` (EmbeddedResource), `AdapterTemplateCompiler` рендерит и компилирует C# через Roslyn в память; `AdapterGenerator`/`AdapterFactoryGenerator` кешируют типы с локами. Ключи свойств: `{FullName интерфейса}.{Имя}` или `[Dependency("...")]`.
 
@@ -77,10 +77,11 @@ WebSocket text JSON
   → CommandMessageSerializer.TryParse
   → CommandMessageInterpreter.Interpret
        ├─ GameManager.GetOrCreate(gameId)
-       ├─ ICommandResolver.Resolve(command, [game.GameItem, ...args])   (IocCommandResolver в проде)
-       └─ SendCommand(game.InScope(cmd), game.Queue).Execute()          (в очередь игры)
+       └─ SendCommand(game.InScope(new ResolveAndExecuteCommand(resolver, ...)), game.Queue).Execute()
   → CommandScheduler игры: Take(ct) → Execute(cmd)
-       └─ InSeparateScopeCommand: переключает Scopes.Current на game.Scope, выполняет, возвращает старый scope
+       └─ InSeparateScopeCommand: переключает Scopes.Current на game.Scope
+            └─ ResolveAndExecuteCommand: ICommandResolver.Resolve(command, [game.GameItem, ...args]) + Execute()
+                 (IocCommandResolver в проде — резолв уже внутри scope игры; ошибка резолва уходит в CommandFailed планировщика)
 ```
 
 ### Ключи IoC / команды
@@ -103,7 +104,7 @@ WebSocket text JSON
 - Ошибки выполнения команд не доходят до клиента: планировщик ловит исключение и только поднимает `CommandFailed`; `WebSocketHandler` не отправляет ответы (задача 3.2).
 - Хост при остановке сохраняет состояние, но не останавливает планировщики игр и не освобождает `GameManager`; управления играми (список/удаление) нет (задача 3.3).
 - Формат `game-state.json` не версионирован; `StoredValue.Type` — `AssemblyQualifiedName` (задача 3.4).
-- **Резолв команды происходит вне scope игры:** `CommandMessageInterpreter` вызывает `ICommandResolver.Resolve` до `game.InScope(...)`, на потоке WebSocket-соединения в его scope — зависимости, зарегистрированные только в scope игры, не видны (задача 3.7).
+- **Резолв команды — отложенный, внутри scope игры (3.7):** `CommandMessageInterpreter` кладёт в очередь `ResolveAndExecuteCommand`; резолв через `ICommandResolver` происходит на потоке планировщика игры внутри `game.InScope` — видны зависимости, зарегистрированные только в scope игры (root fallback сохраняется). Ошибка резолва не роняет соединение — уходит в `CommandFailed` планировщика (до 3.2 не доставляется клиенту).
 - **`GameItem` потокобезопасен (3.8):** хранилище на `ConcurrentDictionary`, `Snapshot()` — независимая копия; параллельные запись/чтение/удаление/снимок не дают исключений и порчи. Снимок не point-in-time по всему словарю — строгий порядок «остановить планировщики → сохранить состояние» при shutdown даёт задача 3.3.
 - **`CommandScheduler`** — живучесть обеспечена (3.9): рестарт после `Stop` работает (per-run CTS), гонки `Start`/`Stop` устранены, подписчики `CommandFailed` изолированы, `ExecuteNext` internal — один исполнитель на игру.
 - **`GameManager.Dispose` vs `GetOrCreate`:** нет защиты от одновременного создания игры во время/после `Dispose` — возможны «утёкшие» живые планировщики (задача 3.10).
