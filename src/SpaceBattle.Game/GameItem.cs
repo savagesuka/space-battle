@@ -1,10 +1,11 @@
+using System.Collections.Concurrent;
 using SpaceBattle;
 
 namespace SpaceBattle.Game;
 
 public class GameItem : IGameItem
 {
-    private readonly Dictionary<string, object> _properties = new();
+    private readonly ConcurrentDictionary<string, object> _properties = new();
 
     public object GetValue(string key)
     {
@@ -12,6 +13,7 @@ public class GameItem : IGameItem
         {
             throw new InvalidOperationException($"Property '{key}' not found");
         }
+
         return value;
     }
 
@@ -27,7 +29,7 @@ public class GameItem : IGameItem
 
     public void RemoveValue(string key)
     {
-        _properties.Remove(key);
+        _properties.TryRemove(key, out _);
     }
 
     public IReadOnlyDictionary<string, object> Snapshot()
