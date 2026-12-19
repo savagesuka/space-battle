@@ -51,7 +51,7 @@ public static class WebSocketServerHost
         var rootScope = Ioc.Resolve<IocScope>("Scopes.Current");
         var manager = new GameManager(rootScope);
         var interpreter = new CommandMessageInterpreter(manager, new IocCommandResolver());
-        var persistence = new GameStatePersistence(manager, new GameStateStore(), statePath ?? DefaultStatePath);
+        var persistence = new GameStatePersistence(manager, new GameStateStore(), statePath ?? DefaultStatePath, interpreter);
 
         builder.Services.AddSingleton(interpreter);
 

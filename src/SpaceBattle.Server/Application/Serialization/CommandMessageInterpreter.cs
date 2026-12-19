@@ -36,7 +36,7 @@ public class CommandMessageInterpreter
         var args = ConvertArgs(message.Args);
         var command = game.InScope(new ResolveAndExecuteCommand(_resolver, message.Command, game.GameItem, args));
 
-        new SendCommand(command, game.Queue).Execute();
+        ((CommandQueue)game.Queue).Receive(command, message);
     }
 
     public static object[] ConvertArgs(JsonElement args)
