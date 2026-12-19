@@ -26,6 +26,14 @@ public static class WebSocketEndpoint
             return;
         }
 
+        var clientId = context.Request.Query["clientId"].FirstOrDefault();
+        var registry = context.RequestServices.GetService<ConnectionRegistry>();
+        if (registry != null && !registry.TryRegister(clientId))
+        {
+            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            return;
+        }
+
         var socket = await context.WebSockets.AcceptWebSocketAsync();
         try
         {
@@ -35,6 +43,7 @@ public static class WebSocketEndpoint
         }
         finally
         {
+            registry?.Release(clientId);
             socket.Dispose();
         }
     }
@@ -54,6 +63,7 @@ public static class WebSocketServerHost
         var persistence = new GameStatePersistence(manager, new GameStateStore(), statePath ?? DefaultStatePath);
 
         builder.Services.AddSingleton(interpreter);
+        builder.Services.AddSingleton(new ConnectionRegistry());
 
         var app = builder.Build();
         persistence.Attach(app.Lifetime);
