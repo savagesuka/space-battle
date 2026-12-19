@@ -25,6 +25,7 @@
 - `SpaceBattle.Core`: пакет `Microsoft.CodeAnalysis.CSharp` 4.12.0 (Roslyn для runtime-компиляции шаблонов адаптеров).
 - `SpaceBattle.Server` и `SpaceBattle.Tests`: `FrameworkReference Microsoft.AspNetCore.App` (Kestrel, `HttpContext`, DI).
 - CI: `.github/workflows/ci.yml` — запускается на **каждый PR**; `dotnet format --verify-no-changes`, Release build, тесты с покрытием, комментарий с покрытием; `thresholds: '100 100'`, `fail_below_min: true`.
+- Нагрузочный тест и E2E: `ThroughputTests` (30 000 сообщений сквозного пайплайна, ассерт ≥ 10 000 msg/s), `ServerRestartE2ETests` (рестарт продолжает игру; демо 2 игры/2 клиента) — быстрые и детерминированные, выполняются в обычном CI; методика и зафиксированный результат — `docs/LOAD_TEST.md`.
 
 ### Покрытие локально
 
