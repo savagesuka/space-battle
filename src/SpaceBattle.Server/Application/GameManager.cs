@@ -67,6 +67,30 @@ public class GameManager : IDisposable
         }
     }
 
+    public bool StopGame(string id)
+    {
+        Game game;
+
+        lock (_sync)
+        {
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(nameof(GameManager));
+            }
+
+            if (!_games.TryGetValue(id, out var lazy))
+            {
+                return false;
+            }
+
+            _games.TryRemove(id, out _);
+            game = lazy.Value;
+        }
+
+        game.Dispose();
+        return true;
+    }
+
     public void Dispose()
     {
         foreach (var game in CloseForShutdown())
