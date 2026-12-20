@@ -200,3 +200,24 @@
 - 4.11: `ExtensibilityTests` — новое правило/команда через IoC/конфиг и новый адаптер без изменения существующего кода/генератора.
 - 4.13: `TransactionJournal` + `TwoPhaseCommitCommand` — prepare/commit/rollback, журнал, `RecoverPrepared`, агрегация ошибок отката + тесты.
 - Итог: 186 тестов, 100% line/branch/method, `dotnet format` чистый; ROADMAP/ADR/HANDOFF/COMPLIANCE обновлены.
+
+## 2026-12-20 — Разбивка консолидированного PR #25 на 4 отдельных PR от свежего main
+
+**Промпт пользователя (ключевые запросы):**
+> Консолидированный PR #25 закрыт владельцем — новый общий PR НЕ открывай. Нужно разбить его содержимое обратно на 4 отдельных PR по задачам 4.12, 4.5 (transport), 4.6, 4.8, пересобранных от актуального main
+> Сначала прочитай docs/ROLES.md, docs/ROADMAP.md, docs/HANDOFF.md, docs/ADR.md, docs/PROMPTS.md и ОБЯЗАТЕЛЬНО docs/COMPLIANCE.md
+> Сделай git fetch origin и возьми актуальный origin/main
+> Существующие PR #19–#22 сейчас сделаны от старого main и конфликтуют; можно переиспользовать их номера/ветки, пересобрав ветки от свежего main и сделав force-push --force-with-lease
+> Каждый PR: ADR/ROADMAP/PROMPTS/COMPLIANCE с фактическими A/M/D, 100% line/branch, format чистый, CI зелёный
+> 4.12: QueueEntry {Id, Command}, _live ConcurrentDictionary<long, QueueEntry>, origin НЕ добавляй (он в 4.6)
+> 4.5: ответы ok/error + ConnectionRegistry (lock, zero-key, failed-Accept), один писатель, send-failure не глотать
+> 4.6: origin В САМОЙ записи, IOriginAwareCommandQueue + OriginAwareQueue без кастов, v2 persistence, честный статус Partial
+> 4.8: только тесты + LOAD_TEST.md, ядро и транспорт честно разделены, опечатка исправлена
+> Порядок мерджа: 4.12 → 4.5 → 4.6 → 4.8; после каждого мерджа следующий ребейзи
+
+**Результат (PR #19, задача 4.12, ветка от origin/main 90c1558):**
+- Entry-модель `QueueEntry {Id, Command}`: уникальный `sequenceId` (Interlocked), `_live: ConcurrentDictionary<long, QueueEntry>`, `Count => _live.Count` (O(1)), `Remove` по ссылке через итерацию `_live`, `Complete()`/`Dispose()`.
+- `Contracts/ICommandQueue` не менялся; origin НЕ добавлен (по указанию — он в 4.6).
+- Новый `CommandQueueStrictSemanticsTests.cs` (6 тестов: FIFO после Receive→Remove→Receive, re-receive после Remove, Complete/Receive-throw, Complete-drain, Dispose-idempotent, removed-not-returned).
+- `CommandQueueTests.cs`: единственный тест дедупликации адаптирован под предписанную семантику («уникальная запись на каждый Receive»).
+- A=1 / M=5 / D=0 (фактический `git diff --name-status origin/main...HEAD`); ADR-запись; ROADMAP 4.12 ✅ + 3.11 ✅; COMPLIANCE-строка; локально 100% line/branch, format чистый.
