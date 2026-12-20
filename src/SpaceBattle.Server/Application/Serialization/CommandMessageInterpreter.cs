@@ -17,8 +17,23 @@ public class CommandMessageInterpreter
 
     public void Interpret(CommandMessage message)
     {
+        Interpret(message, null);
+    }
+
+    public void Interpret(CommandMessage message, IResponsePublisher? publisher)
+    {
         if (message.GameId == null)
         {
+            if (publisher != null)
+            {
+                publisher.Publish(new ResponseMessage
+                {
+                    Command = message.Command ?? string.Empty,
+                    Status = "error",
+                    Error = "missing gameId",
+                });
+            }
+
             return;
         }
 
@@ -34,9 +49,14 @@ public class CommandMessageInterpreter
         }
 
         var args = ConvertArgs(message.Args);
-        var command = game.InScope(new ResolveAndExecuteCommand(_resolver, message.Command, game.GameItem, args));
+        ICommand command = game.InScope(new ResolveAndExecuteCommand(_resolver, message.Command, game.GameItem, args));
 
-        new SendCommand(command, game.Queue).Execute();
+        if (publisher != null)
+        {
+            command = new RespondingCommand(command, publisher, message.Command, message.GameId);
+        }
+
+        OriginAwareQueue.ReceiveWithOrigin(game.Queue, command, message);
     }
 
     public static object[] ConvertArgs(JsonElement args)

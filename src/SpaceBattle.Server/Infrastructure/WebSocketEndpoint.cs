@@ -1,3 +1,4 @@
+using System.Net.WebSockets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -26,16 +27,26 @@ public static class WebSocketEndpoint
             return;
         }
 
-        var socket = await context.WebSockets.AcceptWebSocketAsync();
+        var clientId = context.Request.Query["clientId"].FirstOrDefault();
+        var registry = context.RequestServices.GetService<ConnectionRegistry>();
+        if (registry != null && !registry.TryRegister(clientId))
+        {
+            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            return;
+        }
+
+        WebSocket? socket = null;
         try
         {
+            socket = await context.WebSockets.AcceptWebSocketAsync();
             var interpreter = context.RequestServices.GetRequiredService<CommandMessageInterpreter>();
             var handler = new WebSocketHandler(socket, interpreter);
             await handler.RunAsync(context.RequestAborted);
         }
         finally
         {
-            socket.Dispose();
+            registry?.Release(clientId);
+            socket?.Dispose();
         }
     }
 }
@@ -51,9 +62,10 @@ public static class WebSocketServerHost
         var rootScope = Ioc.Resolve<IocScope>("Scopes.Current");
         var manager = new GameManager(rootScope);
         var interpreter = new CommandMessageInterpreter(manager, new IocCommandResolver());
-        var persistence = new GameStatePersistence(manager, new GameStateStore(), statePath ?? DefaultStatePath);
+        var persistence = new GameStatePersistence(manager, new GameStateStore(), statePath ?? DefaultStatePath, interpreter);
 
         builder.Services.AddSingleton(interpreter);
+        builder.Services.AddSingleton(new ConnectionRegistry());
 
         var app = builder.Build();
         persistence.Attach(app.Lifetime);
