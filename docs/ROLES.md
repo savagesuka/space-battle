@@ -77,5 +77,6 @@
 - Репозиторий: https://github.com/savagesuka/space-battle
 - Доска задач: `docs/ROADMAP.md`
 - Архитектура и текущее состояние кода: `docs/HANDOFF.md`
+- Соответствие требованию «добавлять, а не переписывать» (A/M/D, файлы фундамента): `docs/COMPLIANCE.md`
 - Решения: `docs/ADR.md`
 - Промпты и стартовый промпт для ИИ: `docs/PROMPTS.md`
