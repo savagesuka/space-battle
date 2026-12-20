@@ -185,3 +185,18 @@
 - `CommandMessageInterpreter.Interpret`: `catch (ObjectDisposedException)` — сообщение в shutdown-окне игнорируется, соединение не роняется; прочие исключения идут в существующую обработку.
 - Тесты: gate (возврат игр, блокировка `GetOrCreate`, идемпотентность), интерпретатор при закрытом менеджере, детерминированный race `GetOrCreate` vs `Shutdown` (8×200 против остановки; все созданные игры в сохранённом файле — Assert.Subset; пробы в очередях не исполняются; только `ObjectDisposedException`), пустой первый Shutdown, повторный FireStopping через второй lifetime.
 - Ветка ребейзнута на актуальный `main` (включая PR #11–#16), доки развязаны; локально: format/build/test/coverage 100%.
+
+## 2026-12-20 — Задачи @savagesuka этапа 4 (PR #24)
+
+**Промпт пользователя:**
+> делай мои таски
+
+**Результат (ветка `feature/stage4-savagesuka`, PR #24):**
+- 4.3: `Game` — API шага/агентов (`CurrentStep`, `Agents`, `RegisterAgent`, `TryAcceptStep`, `AllAgentsAcceptedStep`, `AdvanceStep`) + `GameStepTests`.
+- 4.1: `QuantumParticipant` + `GameQuantumScheduler` — round-robin кванты, неблокирующий `TryTake`, idle-тики, фоновый цикл без busy-wait + тесты.
+- 4.2: `IGameStateBroadcaster` (Contracts) + `RealTimeRound` — broadcast состояния, кворум через `Game.TryAcceptStep`, до 10 тиков преимущества первому ответившему, таймаут + тесты.
+- 4.9: `GameManager.StopGame(id)` — остановка/удаление отдельной игры, повторное создание с тем же id + тесты.
+- 4.10: аудит потокобезопасности root Scope/IoC (исправлений не потребовалось) + стресс-тесты `IocConcurrencyTests`.
+- 4.11: `ExtensibilityTests` — новое правило/команда через IoC/конфиг и новый адаптер без изменения существующего кода/генератора.
+- 4.13: `TransactionJournal` + `TwoPhaseCommitCommand` — prepare/commit/rollback, журнал, `RecoverPrepared`, агрегация ошибок отката + тесты.
+- Итог: 186 тестов, 100% line/branch/method, `dotnet format` чистый; ROADMAP/ADR/HANDOFF/COMPLIANCE обновлены.
