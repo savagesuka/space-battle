@@ -220,4 +220,9 @@
 - `Contracts/ICommandQueue` не менялся; origin НЕ добавлен (по указанию — он в 4.6).
 - Новый `CommandQueueStrictSemanticsTests.cs` (6 тестов: FIFO после Receive→Remove→Receive, re-receive после Remove, Complete/Receive-throw, Complete-drain, Dispose-idempotent, removed-not-returned).
 - `CommandQueueTests.cs`: единственный тест дедупликации адаптирован под предписанную семантику («уникальная запись на каждый Receive»).
-- A=1 / M=5 / D=0 (фактический `git diff --name-status origin/main...HEAD`); ADR-запись; ROADMAP 4.12 ✅ + 3.11 ✅; COMPLIANCE-строка; локально 100% line/branch, format чистый.
+- A=1 / M=6 / D=0 (сверено по merge-коммиту #19 6b5a963); ADR-запись; ROADMAP 4.12 ✅ + 3.11 ✅; COMPLIANCE-строка; локально 100% line/branch, format чистый.
+
+**Результат (PR #20, 4.5 транспорт):**
+- 7 новых (Serialization DTO + `ChannelResponsePublisher`/`ConnectionRegistry` + `WebSocketProtocolTests`), 7 правок (`WebSocketHandler`, `WebSocketEndpoint`, `CommandMessageInterpreter` — перегрузка с publisher; + 4 дока ADR/ROADMAP/COMPLIANCE/PROMPTS).
+- RespondingCommand rethrow; один писатель; ConnectionRegistry (lock, zero-key, `TrackedClientCount`, failed-Accept-safe, 429, анонимные без лимита).
+- A=7 / M=7 / D=0 (фактический `git diff --name-status origin/main...HEAD` после ребейза на свежий main с #19); ADR; ROADMAP 4.5 → 🔄; 3.2 → 🔄; 3.12 → ✅; COMPLIANCE; 100% line/branch, format чистый.

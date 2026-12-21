@@ -66,9 +66,10 @@ PR #24 добавляет 13 новых файлов (6 продакшн-кла�
 | #18 | Документация этапа 4 | 0 | 2 | 0 | `ROADMAP`/`ROLES` |
 | #23 | Аудит требования преподавателя | 1 | 3 | 0 | Новый `docs/COMPLIANCE.md` + ссылки в `README`/`ROADMAP`/`ROLES` |
 | #24 | Этап 4, задачи `@savagesuka` | 13 | 7 | 0 | 6 новых классов/интерфейсов + 7 новых тестовых файлов; правки `Game.cs`, `GameManager.cs` + 5 docs; обоснования в `ADR.md` от 2026-12-20 |
-| #19 | 4.12 Строгая семантика `CommandQueue` (`@bloodherrzz`) | 1 | 5 | 0 | Новый `CommandQueueStrictSemanticsTests.cs`; правка `CommandQueue.cs` (целевой файл, entry-модель без дедупликации — обосновано в `ADR`); `CommandQueueTests.cs` — единственный тест дедупликации адаптирован под предписанную семантику; доки |
+| #19 | 4.12 Строгая семантика `CommandQueue` (`@bloodherrzz`) | 1 | 6 | 0 | Новый `CommandQueueStrictSemanticsTests.cs`; правки: `CommandQueue.cs` (целевой файл, entry-модель без дедупликации — обосновано в `ADR`), `CommandQueueTests.cs` (единственный тест дедупликации адаптирован), 4 дока (`ADR`/`ROADMAP`/`COMPLIANCE`/`PROMPTS`); A/M/D сверено с merge-коммитом #19 (6b5a963) |
+| #20 | 4.5 Двусторонний WebSocket, транспорт (`@bloodherrzz`) | 7 | 7 | 0 | 7 новых: 4 Serialization DTO (`ResponseMessage`, `ResponseMessageSerializer`, `IResponsePublisher`, `RespondingCommand`) + 2 Infrastructure (`ChannelResponsePublisher`, `ConnectionRegistry`) + `WebSocketProtocolTests.cs`; 7 правок: `WebSocketHandler` (единственная точка чтения сокета), `WebSocketEndpoint` (clientId/лимиты/429/accept-failure-safe), `CommandMessageInterpreter` (перегрузка с publisher) + 4 дока; удалений 0 |
 
-Сумма по вмёрженным PR и PR #24: **A=103, M=73, D=0**. Она больше кумулятивной таблицы (A=80, M=10), потому что файл, добавленный в одном PR и затем изменённый в другом, в кумулятивной таблице считается как добавленный, а в построчной — как `A` в первом PR и `M` в последующих.
+Сумма по вмёрженным PR (вкл. #19) и PR #24: **A=104, M=79, D=0**. Она больше кумулятивной таблицы (A=80, M=10), потому что файл, добавленный в одном PR и затем изменённый в другом, в кумулятивной таблице считается как добавленный, а в построчной — как `A` в первом PR и `M` в последующих.
 
 ## Честные оговорки
 
