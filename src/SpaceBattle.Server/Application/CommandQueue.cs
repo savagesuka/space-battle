@@ -2,17 +2,20 @@ using System.Collections.Concurrent;
 
 namespace SpaceBattle.Server.Application;
 
-public class CommandQueue : ICommandQueue, IDisposable
+public class CommandQueue : ICommandQueue, IOriginAwareCommandQueue, IDisposable
 {
     private sealed class QueueEntry
     {
-        public QueueEntry(ICommand command, long id)
+        public QueueEntry(ICommand command, object? origin, long id)
         {
             Command = command;
+            Origin = origin;
             Id = id;
         }
 
         public ICommand Command { get; }
+
+        public object? Origin { get; }
 
         public long Id { get; }
     }
@@ -25,7 +28,12 @@ public class CommandQueue : ICommandQueue, IDisposable
 
     public void Receive(ICommand command)
     {
-        var entry = new QueueEntry(command, Interlocked.Increment(ref _sequence));
+        Receive(command, null);
+    }
+
+    public void Receive(ICommand command, object? origin)
+    {
+        var entry = new QueueEntry(command, origin, Interlocked.Increment(ref _sequence));
         _live[entry.Id] = entry;
 
         try
@@ -76,6 +84,15 @@ public class CommandQueue : ICommandQueue, IDisposable
                 _live.TryRemove(pair.Key, out _);
             }
         }
+    }
+
+    public IReadOnlyList<object> SnapshotPendingOrigins()
+    {
+        return _live.Values
+            .OrderBy(entry => entry.Id)
+            .Where(entry => entry.Origin != null)
+            .Select(entry => entry.Origin!)
+            .ToList();
     }
 
     public void Complete()

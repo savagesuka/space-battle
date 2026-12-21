@@ -56,7 +56,7 @@ public class CommandMessageInterpreter
             command = new RespondingCommand(command, publisher, message.Command, message.GameId);
         }
 
-        new SendCommand(command, game.Queue).Execute();
+        OriginAwareQueue.ReceiveWithOrigin(game.Queue, command, message);
     }
 
     public static object[] ConvertArgs(JsonElement args)
