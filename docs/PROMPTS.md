@@ -226,3 +226,17 @@
 - 7 новых (Serialization DTO + `ChannelResponsePublisher`/`ConnectionRegistry` + `WebSocketProtocolTests`), 7 правок (`WebSocketHandler`, `WebSocketEndpoint`, `CommandMessageInterpreter` — перегрузка с publisher; + 4 дока ADR/ROADMAP/COMPLIANCE/PROMPTS).
 - RespondingCommand rethrow; один писатель; ConnectionRegistry (lock, zero-key, `TrackedClientCount`, failed-Accept-safe, 429, анонимные без лимита).
 - A=7 / M=7 / D=0 (фактический `git diff --name-status origin/main...HEAD` после ребейза на свежий main с #19); ADR; ROADMAP 4.5 → 🔄; 3.2 → 🔄; 3.12 → ✅; COMPLIANCE; 100% line/branch, format чистый.
+- После ребейза на main с #19: `ConnectionRegistry` ветвь `Release` при count>1 покрывалась только гонкой конкурентного теста → добавлен детерминированный `ConnectionRegistry_Release_WhenMultipleConnections_DecrementsWithoutRemovingKey`; проверено 8 прогонами под CPU-нагрузкой (DOTNET_PROCESSOR_COUNT=2) — 100% стабильно.
+
+## 2026-12-20 — Ребейз/мердж #20, пересборка #21 и #22 после мерджа #19
+
+**Промпт пользователя (ключевые запросы):**
+> нужно ребейз/мердж #20.
+> Пересобрать #21 от актуального main (уже с #19+#20) и оставить только 4.6: Origin в entry без гонки, IOriginAwareCommandQueue/OriginAwareQueue, интерпретатор через origin-aware постановку (с RespondingCommand из #20), v2 Pending + миграция v1/v0, replay, честный статус Partial (scope/config, прямые команды, UUID/макросы — остаток), новые тесты; CI зелёный.
+> Пересобрать #22 после #21 и оставить только 4.8: core throughput (30k, floor ≥10k), отдельный WS-throughput (1k, floor ≥500) с честным разделением в LOAD_TEST.md, E2E рестарта с чтением ответов до Close, опечатка; выяснить/перезапустить упавший шаг Code Coverage Summary, добиться зелёного CI.
+> В каждом PR — актуальные A/M/D, минимум правок существующих файлов с обоснованием, старые API не ломать, файлы не удалять.
+
+**Результат:**
+- **#20 (4.5):** ребейзнут на актуальный main с #19 (развязка ADR/COMPLIANCE/PROMPTS/ROADMAP: взята main-версия #19-части + дельта #20; `=======` в ADR.md на строке 110 — предсуществующий на main остаток, не тронут). Фактические A/M/D исправлены: **A=7 / M=7 / D=0** (ранее ошибочно M=3 — без доков); строка #19 в COMPLIANCE исправлена **M=5→6** (сверено с merge-коммитом 6b5a963); сумма с вмёрженным #19: **A=104, M=79, D=0**.
+- **Причина падения Code Coverage Summary на старом #22:** `FAIL: Overall line rate below minimum threshold of 100%` — 2340/2344 строк и 700/702 ветвей. Воспроизведено локально под CPU-нагрузкой: не покрывались `ConnectionRegistry.Release` строки 68/70 и ветвь 62 (path `current > 1`) — их трогала только гонка конкурентного теста. Исправлено в #20 детерминированным тестом; 8/8 нагрузочных прогонов — 100%. #20: CI success, mergeable=true, clean.
+- **#21 (4.6):** пересобран поверх свежего main с #19+#20 (база = tip #20), только дельта 4.6: `QueueEntry.Origin` в самой записи + `Receive(command, origin)`/`SnapshotPendingOrigins`; новые `IOriginAwareCommandQueue` + `OriginAwareQueue`; интерпретатор ставит `RespondingCommand` с origin-сообщением; `GameSnapshot.Pending` (v2), миграция v1/v0, `Args: Undefined` → null; `GameStatePersistence` c интерпретатором переигрывает pending; `CreateApplication` передаёт интерпретатор в персистентность (в прошлой сборке этой проводки не было). Фактические **A=3 / M=11 / D=0**. Статус 4.6 — честный 🔄 Partial (scope/config при Load, pending без origin, UUID/macro — остатки). CI зелёный.
