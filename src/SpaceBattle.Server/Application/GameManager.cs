@@ -7,13 +7,17 @@ namespace SpaceBattle.Server.Application;
 public class GameManager : IDisposable
 {
     private readonly IocScope _rootScope;
+    private readonly bool _startPerGameSchedulers;
     private readonly ConcurrentDictionary<string, Lazy<Game>> _games = new();
     private readonly object _sync = new();
     private bool _disposed;
 
-    public GameManager(IocScope rootScope)
+    public event Action<Game>? GameCreated;
+
+    public GameManager(IocScope rootScope, bool startPerGameSchedulers = true)
     {
         _rootScope = rootScope;
+        _startPerGameSchedulers = startPerGameSchedulers;
     }
 
     public ICollection<Game> Games
@@ -34,6 +38,9 @@ public class GameManager : IDisposable
 
     public Game GetOrCreate(string id)
     {
+        Game game;
+        var created = false;
+
         lock (_sync)
         {
             if (_disposed)
@@ -41,14 +48,24 @@ public class GameManager : IDisposable
                 throw new ObjectDisposedException(nameof(GameManager));
             }
 
-            var lazy = _games.GetOrAdd(
-                id,
-                gameId => new Lazy<Game>(
-                    () => new Game(gameId, new GameItem(), _rootScope),
-                    LazyThreadSafetyMode.ExecutionAndPublication));
-
-            return lazy.Value;
+            if (_games.TryGetValue(id, out var existing))
+            {
+                game = existing.Value;
+            }
+            else
+            {
+                game = new Game(id, new GameItem(), _rootScope, _startPerGameSchedulers);
+                _games[id] = new Lazy<Game>(() => game, LazyThreadSafetyMode.ExecutionAndPublication);
+                created = true;
+            }
         }
+
+        if (created)
+        {
+            GameCreated?.Invoke(game);
+        }
+
+        return game;
     }
 
     public IReadOnlyList<Game> CloseForShutdown()
@@ -64,6 +81,19 @@ public class GameManager : IDisposable
             var games = _games.Values.Select(lazy => lazy.Value).ToList();
             _games.Clear();
             return games;
+        }
+    }
+
+    public Game? DetachGame(string id)
+    {
+        lock (_sync)
+        {
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(nameof(GameManager));
+            }
+
+            return _games.TryRemove(id, out var lazy) ? lazy.Value : null;
         }
     }
 

@@ -2,6 +2,7 @@ using SpaceBattle;
 using SpaceBattle.Core;
 using SpaceBattle.Game;
 using SpaceBattle.Game.Rules;
+using SpaceBattle.Server.Application;
 using Xunit;
 
 namespace SpaceBattle.Tests;
@@ -210,6 +211,38 @@ public class MacroCommandTests
         Assert.Throws<InvalidOperationException>(command.Execute);
 
         Assert.Equal(99, ((int[])item.GetValue("Path"))[0]);
+    }
+
+    [Fact]
+    public void MacroFromFactory_InGameScope_UsesGameTwoPhaseCommitJournal()
+    {
+        var root = Ioc.Resolve<IocScope>("Scopes.Current");
+        using var game = new SpaceBattle.Server.Application.Game("g1", new GameItem(), root, startScheduler: false);
+        var item = game.GameItem;
+        item.SetValue("Position", new NVector(0, 0));
+        item.SetValue("Velocity", new NVector(1, 1));
+        item.SetValue("FuelLevel", 10);
+        item.SetValue("FuelConsumption", 1);
+
+        var previous = Ioc.Resolve<IocScope>("Scopes.Current");
+        Ioc.Resolve<ICommand>("Scopes.Current.Set", game.Scope).Execute();
+
+        try
+        {
+            var macro = Ioc.Resolve<ICommand>("Macro.Create", item, "ДвигатьсяПоПрямой");
+            Assert.IsType<TwoPhaseCommitCommand>(macro);
+
+            macro.Execute();
+
+            var record = Assert.Single(game.Journal.Records);
+            Assert.Equal(TransactionState.Committed, record.State);
+            Assert.Equal(new NVector(1, 1), item.GetValue("Position"));
+            Assert.Equal(9, item.GetValue("FuelLevel"));
+        }
+        finally
+        {
+            Ioc.Resolve<ICommand>("Scopes.Current.Set", previous).Execute();
+        }
     }
 
     [Fact]

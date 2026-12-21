@@ -79,6 +79,15 @@ PR #24 добавляет 13 новых файлов (6 продакшн-кла�
 2. **Правки фундамента минимальны и аддитивны:** изменены только 10 из 23 файлов фундамента; из них 5 — это документация/CI/`csproj`, 2 — расширение контракта/`IoC`, остальные — конфигурация проектов.
 3. **Открытые PR (#19–#22 на момент составления) в статистику `main` не входят** — они ещё не вмёржены; для них действуют те же правила (статистика A/M/D в описании PR и в `ROADMAP.md`, без удалений и без переписывания без обоснования). PR #24 (задачи `@savagesuka` этапа 4) учтён в отдельной строке и в колонке «С учётом PR #24».
 
+## Ветка завершения этапа 4 (2026-12-22, `feature/requirements-completion`)
+
+Статистика относительно `origin/main` (`ee32e4d`, после PR #19–#22 и #24): **A=16, M=26, D=0** (с учётом этой правки `COMPLIANCE.md`).
+
+- **Новые файлы (16):** 10 продакшн — `Application/GameRuntime.cs`, `Application/GameSession.cs`, `Application/IGameStepCoordinator.cs`, `Application/Serialization/GameStateMessage.cs`, `Application/Serialization/GameStateMessageSerializer.cs`, `Application/Serialization/IConnectionSink.cs`, `Infrastructure/ConnectionHub.cs`, `Infrastructure/ConnectionHubGameStateBroadcaster.cs`, `Infrastructure/GameMigrationService.cs`, `Infrastructure/Persistence/PersistedQueue.cs`; 6 тестовых/вспомогательных — `ConnectionHubTests.cs`, `GameMigrationTests.cs`, `GamePersistenceV3Tests.cs`, `GameRuntimeTests.cs`, `RecordingResponsePublisher.cs`, `TestGameStepCoordinator.cs`.
+- **Изменённые файлы (26):** 12 продакшн — `RegisterIoCDependencyMacroCommandFactory.cs` (интеграция 2PC-журнала в `Commands.Macro`), `Game.cs` (journal/config/scheduler option), `GameManager.cs` (`GameCreated`/`DetachGame`/`startPerGameSchedulers`), `CommandMessage.cs`/`CommandMessageSerializer.cs`/`CommandMessageInterpreter.cs` (`Id`/`PlayerId`/`Step`, `Game.Join`, валидация), `ChannelResponsePublisher.cs` (`IConnectionSink`), `GameSnapshot.cs`/`PersistedQueue.cs` (v3 config/queue), `GameStateStore.cs` (версия 3), `WebSocketEndpoint.cs` (host/runtime/регистрации), `WebSocketHandler.cs` (hub/reconnect/снятие регистрации); 8 тестов — `CommandMessageInterpreterTests.cs`, `CommandMessageSerializerTests.cs`, `GameManagerTests.cs`, `GameQueuePersistenceTests.cs`, `GameStateStoreTests.cs`, `GameTests.cs`, `MacroCommandTests.cs`, `WebSocketEndpointTests.cs`; 6 docs — `README.md`, `ADR.md`, `HANDOFF.md`, `PROMPTS.md`, `ROADMAP.md`, `COMPLIANCE.md`.
+- **Удалений 0.** Все правки существующих файлов — аддитивные расширения контрактов/проводки, без удаления старых API; обоснования — в `ADR.md` (запись от 2026-12-22) и `ROADMAP.md` (4.4–4.7, 4.13). Файлы фундамента не менялись.
+- **Проверка:** 246 тестов, 100% line / 100% branch (461/461) / 100% method (296/296), `dotnet format --verify-no-changes` чистый.
+
 ## Правила на будущее (этап 4+)
 
 - Сначала — **новый файл/класс/обёртка/расширение**; правка существующего файла — только когда без неё нельзя, с записью причины в `ROADMAP.md`/`ADR.md`.

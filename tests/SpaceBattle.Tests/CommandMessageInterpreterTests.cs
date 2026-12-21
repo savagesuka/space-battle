@@ -252,4 +252,141 @@ public class CommandMessageInterpreterTests
         Assert.Single(convertedNumber);
         Assert.Equal(7L, convertedNumber[0]);
     }
+
+    [Fact]
+    public void Interpret_GameJoin_CallsCoordinator_AndPublishesOk()
+    {
+        using var manager = new GameManager(new IocScope(), startPerGameSchedulers: false);
+        var coordinator = new TestGameStepCoordinator();
+        var interpreter = new CommandMessageInterpreter(manager, new TestCommandResolver(), coordinator);
+        var publisher = new RecordingResponsePublisher();
+        var message = CommandMessageSerializer.TryParse(
+            "{\"command\":\"Game.Join\",\"gameId\":\"g1\",\"playerId\":\"p1\"}")!;
+
+        interpreter.Interpret(message, publisher);
+        interpreter.Interpret(message);
+
+        Assert.Equal(2, coordinator.Joined.Count);
+        Assert.All(coordinator.Joined, joined => Assert.Equal(("g1", "p1"), joined));
+        var response = Assert.Single(publisher.Responses);
+        Assert.Equal("ok", response.Status);
+        Assert.Equal("Game.Join", response.Command);
+        Assert.Equal("g1", response.GameId);
+    }
+
+    [Fact]
+    public void Interpret_GameJoin_MissingCoordinatorOrPlayer_PublishesError()
+    {
+        using var manager = new GameManager(new IocScope(), startPerGameSchedulers: false);
+        var publisher = new RecordingResponsePublisher();
+        var message = CommandMessageSerializer.TryParse(
+            "{\"command\":\"Game.Join\",\"gameId\":\"g1\",\"playerId\":\"p1\"}")!;
+
+        var withoutCoordinator = new CommandMessageInterpreter(manager, new TestCommandResolver());
+        withoutCoordinator.Interpret(message, publisher);
+
+        var withCoordinator = new CommandMessageInterpreter(
+            manager,
+            new TestCommandResolver(),
+            new TestGameStepCoordinator());
+        var missingPlayer = CommandMessageSerializer.TryParse(
+            "{\"command\":\"Game.Join\",\"gameId\":\"g1\"}")!;
+        withCoordinator.Interpret(missingPlayer, publisher);
+        withCoordinator.Interpret(missingPlayer);
+
+        Assert.Equal(2, publisher.Responses.Count);
+        Assert.All(publisher.Responses, response => Assert.Equal("error", response.Status));
+    }
+
+    [Fact]
+    public void Interpret_StepMessage_RequiresCoordinatorAndBothFields()
+    {
+        using var manager = new GameManager(new IocScope(), startPerGameSchedulers: false);
+        var publisher = new RecordingResponsePublisher();
+        var message = CommandMessageSerializer.TryParse(
+            "{\"command\":\"Test.Command\",\"gameId\":\"g1\",\"playerId\":\"p1\",\"step\":0}")!;
+
+        var interpreter = new CommandMessageInterpreter(manager, new TestCommandResolver());
+        interpreter.Interpret(message, publisher);
+
+        var withCoordinator = new CommandMessageInterpreter(
+            manager,
+            new TestCommandResolver(),
+            new TestGameStepCoordinator());
+        var playerWithoutStep = CommandMessageSerializer.TryParse(
+            "{\"command\":\"Test.Command\",\"gameId\":\"g1\",\"playerId\":\"p1\"}")!;
+        var stepWithoutPlayer = CommandMessageSerializer.TryParse(
+            "{\"command\":\"Test.Command\",\"gameId\":\"g1\",\"step\":0}")!;
+        withCoordinator.Interpret(playerWithoutStep, publisher);
+        withCoordinator.Interpret(stepWithoutPlayer, publisher);
+
+        Assert.Equal(3, publisher.Responses.Count);
+        Assert.All(publisher.Responses, response => Assert.Equal("error", response.Status));
+    }
+
+    [Fact]
+    public void Interpret_StepMessage_RejectedByCoordinator_DoesNotEnqueue()
+    {
+        using var manager = new GameManager(new IocScope(), startPerGameSchedulers: false);
+        var coordinator = new TestGameStepCoordinator { AcceptHandler = (_, _, _) => false };
+        var interpreter = new CommandMessageInterpreter(manager, new TestCommandResolver(), coordinator);
+        var publisher = new RecordingResponsePublisher();
+        var message = CommandMessageSerializer.TryParse(
+            "{\"command\":\"Test.Command\",\"gameId\":\"g1\",\"playerId\":\"p1\",\"step\":0}")!;
+
+        interpreter.Interpret(message, publisher);
+
+        var response = Assert.Single(publisher.Responses);
+        Assert.Equal("error", response.Status);
+        Assert.Equal(0, Assert.Single(manager.Games).Queue.Count);
+    }
+
+    [Fact]
+    public void Interpret_NullCommand_MissingGameId_PublishesErrorWithEmptyCommand()
+    {
+        using var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"), startPerGameSchedulers: false);
+        var interpreter = new CommandMessageInterpreter(manager, new TestCommandResolver());
+        var publisher = new RecordingResponsePublisher();
+        var message = CommandMessageSerializer.TryParse("{\"command\":null}")!;
+
+        interpreter.Interpret(message, publisher);
+
+        var response = Assert.Single(publisher.Responses);
+        Assert.Equal(string.Empty, response.Command);
+        Assert.Equal("error", response.Status);
+    }
+
+    [Fact]
+    public void Interpret_StepMessage_Accepted_EnqueuesCommandWithCoordinatorValues()
+    {
+        using var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"), startPerGameSchedulers: false);
+        var executed = false;
+        (string GameId, string PlayerId, long Step)? accepted = null;
+        var coordinator = new TestGameStepCoordinator
+        {
+            AcceptHandler = (gameId, playerId, step) =>
+            {
+                accepted = (gameId, playerId, step);
+                return true;
+            },
+        };
+        var resolver = new TestCommandResolver();
+        resolver.Register("Step.Command", _ => new ActionCommand(() => executed = true));
+        var interpreter = new CommandMessageInterpreter(manager, resolver, coordinator);
+        var publisher = new RecordingResponsePublisher();
+        var message = CommandMessageSerializer.TryParse(
+            "{\"command\":\"Step.Command\",\"gameId\":\"g1\",\"playerId\":\"p1\",\"step\":4}")!;
+
+        interpreter.Interpret(message, publisher);
+
+        Assert.Equal(("g1", "p1", 4L), accepted);
+        var game = Assert.Single(manager.Games);
+        Assert.True(game.Queue.TryTake(out var command));
+        Assert.False(executed);
+        command.Execute();
+        Assert.True(executed);
+        var response = Assert.Single(publisher.Responses);
+        Assert.Equal("ok", response.Status);
+        Assert.Equal(4, message.Step);
+    }
 }

@@ -92,6 +92,25 @@ public class GameManagerTests
     }
 
     [Fact]
+    public void GameCreatedEvent_FiresOnceForNewGame_AndPerGameSchedulersCanBeDisabled()
+    {
+        using var manager = new GameManager(new IocScope(), startPerGameSchedulers: false);
+        var created = new List<SpaceBattle.Server.Application.Game>();
+        manager.GameCreated += created.Add;
+
+        var first = manager.GetOrCreate("g1");
+        var second = manager.GetOrCreate("g1");
+
+        Assert.Same(first, second);
+        Assert.Same(first, Assert.Single(created));
+
+        var executed = false;
+        first.Queue.Receive(new ActionCommand(() => executed = true));
+        Assert.Equal(1, first.Queue.Count);
+        Assert.False(executed);
+    }
+
+    [Fact]
     public void Dispose_IsIdempotent_GetOrCreateAfterDisposeThrows_SchedulerStopped()
     {
         var manager = new GameManager(new IocScope());

@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace SpaceBattle.Server.Infrastructure.Persistence;
 
 public sealed class GameSnapshot
@@ -9,5 +6,9 @@ public sealed class GameSnapshot
 
     public Dictionary<string, StoredValue> Values { get; set; } = new();
 
-    public List<Application.Serialization.CommandMessage>? Pending { get; set; }
+    public Dictionary<string, StoredValue>? Config { get; set; }
+
+    public List<SpaceBattle.Server.Application.Serialization.CommandMessage>? Pending { get; set; }
+
+    public PersistedQueue? Queue { get; set; }
 }
