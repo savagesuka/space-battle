@@ -3,7 +3,7 @@ using SpaceBattle.Server.Application.Serialization;
 
 namespace SpaceBattle.Server.Infrastructure;
 
-public sealed class ChannelResponsePublisher : IResponsePublisher
+public sealed class ChannelResponsePublisher : IResponsePublisher, IConnectionSink
 {
     private readonly Channel<string> _channel;
 
@@ -14,6 +14,11 @@ public sealed class ChannelResponsePublisher : IResponsePublisher
 
     public void Publish(ResponseMessage response)
     {
-        _channel.Writer.TryWrite(ResponseMessageSerializer.Serialize(response));
+        Send(ResponseMessageSerializer.Serialize(response));
+    }
+
+    public void Send(string json)
+    {
+        _channel.Writer.TryWrite(json);
     }
 }

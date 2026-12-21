@@ -50,5 +50,29 @@ public class CommandMessageSerializerTests
 
         Assert.Contains("\"Command\":\"\"", json);
         Assert.Contains("\"Args\":null", json);
+        Assert.DoesNotContain("\"Id\"", json);
+        Assert.DoesNotContain("\"PlayerId\"", json);
+        Assert.DoesNotContain("\"Step\"", json);
+    }
+
+    [Fact]
+    public void Serialize_Parse_OptionalFields_Roundtrip()
+    {
+        var id = Guid.NewGuid();
+        var message = new CommandMessage
+        {
+            Id = id,
+            Command = "Commands.Move",
+            GameId = "g1",
+            PlayerId = "p1",
+            Step = 7,
+        };
+
+        var parsed = CommandMessageSerializer.TryParse(CommandMessageSerializer.Serialize(message));
+
+        Assert.NotNull(parsed);
+        Assert.Equal(id, parsed!.Id);
+        Assert.Equal("p1", parsed.PlayerId);
+        Assert.Equal(7, parsed.Step);
     }
 }

@@ -335,6 +335,79 @@ public class WebSocketEndpointTests
     }
 
     [Fact]
+    public async Task HandleAsync_WithHub_RegistersConnection_ReceivesStateBroadcast_AndUnregistersOnClose()
+    {
+        var hub = new ConnectionHub();
+        using var manager = new GameManager(new IocScope(), startPerGameSchedulers: false);
+        using var services = new ServiceCollection()
+            .AddSingleton(new CommandMessageInterpreter(manager, new TestCommandResolver()))
+            .AddSingleton(hub)
+            .BuildServiceProvider();
+        var (server, client) = CreateSocketPair();
+
+        using (server)
+        using (client)
+        {
+            var context = CreateContext(server, services: services);
+            context.Request.QueryString = new QueryString("?clientId=client-1");
+            var handlerTask = WebSocketEndpoint.HandleAsync(context);
+
+            Assert.True(WaitUntil(() => hub.ConnectedCount == 1, 2000));
+
+            var broadcaster = new ConnectionHubGameStateBroadcaster(hub);
+            broadcaster.Broadcast("g1", 0, new Dictionary<string, object> { ["hp"] = 5 });
+
+            var buffer = new byte[4096];
+            var received = await client.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+            var text = Encoding.UTF8.GetString(buffer, 0, received.Count);
+            Assert.Contains("\"type\":\"state\"", text);
+
+            await client.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
+            while (true)
+            {
+                var closeResult = await client.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                if (closeResult.MessageType == WebSocketMessageType.Close)
+                {
+                    break;
+                }
+            }
+
+            await handlerTask;
+        }
+
+        Assert.Equal(0, hub.ConnectedCount);
+    }
+
+    [Fact]
+    public async Task Handler_WhenInterpreterThrows_PropagatesException_AndUnregistersHub()
+    {
+        var hub = new ConnectionHub();
+        using var manager = new GameManager(Ioc.Resolve<IocScope>("Scopes.Current"), startPerGameSchedulers: false);
+        var game = manager.GetOrCreate("g1");
+        Assert.IsType<CommandQueue>(game.Queue).Complete();
+        var interpreter = new CommandMessageInterpreter(manager, new TestCommandResolver());
+        var (server, client) = CreateSocketPair();
+
+        using (server)
+        using (client)
+        {
+            var handler = new WebSocketHandler(server, interpreter, hub, "client-1");
+            var handlerTask = handler.RunAsync(CancellationToken.None);
+            Assert.True(WaitUntil(() => hub.ConnectedCount == 1, 2000));
+
+            await client.SendAsync(
+                new ArraySegment<byte>(Encoding.UTF8.GetBytes("{\"command\":\"Test.Command\",\"gameId\":\"g1\"}")),
+                WebSocketMessageType.Text,
+                true,
+                CancellationToken.None);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => handlerTask);
+        }
+
+        Assert.Equal(0, hub.ConnectedCount);
+    }
+
+    [Fact]
     public async Task CreateApplication_BuildsServer()
     {
         await using var app = WebSocketServerHost.CreateApplication();

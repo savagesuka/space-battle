@@ -11,17 +11,27 @@ public class WebSocketHandler
 
     private readonly WebSocket _socket;
     private readonly CommandMessageInterpreter _interpreter;
+    private readonly ConnectionHub _hub;
+    private readonly string? _clientId;
 
-    public WebSocketHandler(WebSocket socket, CommandMessageInterpreter interpreter)
+    public WebSocketHandler(
+        WebSocket socket,
+        CommandMessageInterpreter interpreter,
+        ConnectionHub? hub = null,
+        string? clientId = null)
     {
         _socket = socket;
         _interpreter = interpreter;
+        _hub = hub ?? new ConnectionHub();
+        _clientId = clientId;
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         var channel = Channel.CreateUnbounded<string>();
         var publisher = new ChannelResponsePublisher(channel);
+        var connectionKey = _clientId ?? $"anon-{Guid.NewGuid():N}";
+        _hub.Register(connectionKey, publisher);
         using var sendFailure = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, sendFailure.Token);
         var writer = Task.Run(() => WriteLoopAsync(channel, linked.Token, sendFailure));
@@ -66,6 +76,7 @@ public class WebSocketHandler
         {
             channel.Writer.TryComplete();
             await writer;
+            _hub.Unregister(connectionKey, publisher);
         }
     }
 

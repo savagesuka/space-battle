@@ -13,10 +13,25 @@ public static class CommandMessageSerializer
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
+            if (message.Id != null)
+            {
+                writer.WriteString("Id", message.Id.Value);
+            }
+
             writer.WriteString("Command", message.Command);
             if (message.GameId != null)
             {
                 writer.WriteString("GameId", message.GameId);
+            }
+
+            if (message.PlayerId != null)
+            {
+                writer.WriteString("PlayerId", message.PlayerId);
+            }
+
+            if (message.Step != null)
+            {
+                writer.WriteNumber("Step", message.Step.Value);
             }
 
             writer.WritePropertyName("Args");

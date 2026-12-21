@@ -58,7 +58,7 @@ public class GameStateStoreTests
             var root = document.RootElement;
 
             Assert.Equal(JsonValueKind.Object, root.ValueKind);
-            Assert.Equal(2, root.GetProperty("Version").GetInt32());
+            Assert.Equal(3, root.GetProperty("Version").GetInt32());
             Assert.Equal(JsonValueKind.Array, root.GetProperty("Games").ValueKind);
             Assert.Equal("g1", root.GetProperty("Games")[0].GetProperty("Id").GetString());
         }

@@ -331,7 +331,7 @@ public class GameQueuePersistenceTests
     }
 
     [Fact]
-    public void Shutdown_WithoutPending_WritesEmptyPendingArray()
+    public void Shutdown_WithoutPending_WritesEmptyQueue()
     {
         var path = Path.Combine(Path.GetTempPath(), $"nopending-{Guid.NewGuid():N}.json");
         var root = Ioc.Resolve<IocScope>("Scopes.Current");
@@ -356,10 +356,15 @@ public class GameQueuePersistenceTests
             }
 
             using var document = JsonDocument.Parse(File.ReadAllText(path));
-            var pending = document.RootElement.GetProperty("Games")[0].GetProperty("Pending");
+            var queue = document.RootElement.GetProperty("Games")[0].GetProperty("Queue");
+            var commands = queue.GetProperty("Commands");
+            var order = queue.GetProperty("Queue");
 
-            Assert.Equal(JsonValueKind.Array, pending.ValueKind);
-            Assert.Equal(0, pending.GetArrayLength());
+            Assert.Equal(JsonValueKind.Object, commands.ValueKind);
+            Assert.Empty(commands.EnumerateObject());
+            Assert.Equal(JsonValueKind.Array, order.ValueKind);
+            Assert.Equal(0, order.GetArrayLength());
+            Assert.False(document.RootElement.GetProperty("Games")[0].TryGetProperty("Pending", out _));
         }
         finally
         {

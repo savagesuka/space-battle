@@ -35,7 +35,7 @@ reportgenerator -reports:./TestResults/*/coverage.cobertura.xml \
 cat ./TestResults/coverage-report/Summary.txt
 ```
 
-Текущее состояние: **102 теста, 100% line / 100% branch (141/141) / 100% method**.
+Текущее состояние (2026-12-22): **246 тестов, 100% line / 100% branch (461/461) / 100% method (296/296)**.
 
 ## Структура решения
 
@@ -98,7 +98,16 @@ WebSocket text JSON
 - **Этап 2 (PR #8, вмёржен):** очередь/планировщик на игру, `Game` со scope, `GameManager`, WebSocket endpoint, JSON-интерпретатор с `gameId`, персистентность (save/load), слои Application/Infrastructure, отказ от статического `Ioc` в рантайме, CI на все PR + жёсткое 100% покрытие.
 - **Этап 3 (PR #11–#17, вмёржен):** транзакционные макросы, потокобезопасный `GameItem`, deferred resolve в scope игры, живучесть `CommandScheduler`, защита `GameManager` от гонки `Dispose`/`GetOrCreate`, версионирование `game-state.json`, атомарный shutdown-gate.
 - **Этап 4, задачи `@savagesuka` (PR #24):** API шага/агентов в `Game` (4.3), `GameQuantumScheduler` + idle-тики (4.1), `IGameStateBroadcaster` + `RealTimeRound` (4.2), `GameManager.StopGame` (4.9), стресс-тесты потокобезопасности IoC (4.10), приёмочные тесты расширяемости (4.11), `TransactionJournal` + `TwoPhaseCommitCommand` (4.13). Детали и остатки — в `ADR.md` (записи от 2026-12-20).
-- **Открытые PR `@bloodherrzz` (#19–#22):** строгая очередь, WebSocket-ответы/лимиты, pending-сериализация v2, нагрузочный/E2E — в `main` ещё не вмёржены; после консолидации/ревью.
+- **PR #19–#22:** вмёржены в `main` (строгая очередь, WebSocket-ответы/лимиты, pending-сериализация v2, нагрузочный/E2E); завершение остатка этапа 4 — ветка `feature/requirements-completion`.
+
+## Актуальное состояние (2026-12-22, ветка `feature/requirements-completion`)
+
+- **Runtime:** `GameRuntime` (реализует `IGameStepCoordinator`) подключает `GameQuantumScheduler`/idle-тик `"Tick"`, ведёт `GameSession` с `RealTimeRound` (рассылка состояния, `Join`/`AcceptResponse`, advantage-тики, таймаут → `StopGame`). `GameManager` поддерживает `startPerGameSchedulers`, `GameCreated`, `DetachGame`; `Game` — `Journal` (`"Game.Journal"` в scope), `Configure`/`ConfigurationSnapshot`/`LoadConfiguration`, опциональный `startScheduler`. Host `CreateApplication` собирает manager+hub+broadcaster+runtime+интерпретатор и регистрирует штатные адаптеры/игровые команды/макросы/`Actions.Start/Stop`.
+- **Протокол:** `CommandMessage` — опциональные `Id`/`PlayerId`/`Step`; `Game.Join` регистрирует агента; при наличии `Step`/`PlayerId` сообщение проходит `AcceptResponse` (старые/будущие/дубли/незарегистрированные отклоняются error-ответом). `GameStateMessage`/`ConnectionHub`/`ConnectionHubGameStateBroadcaster` рассылают состояние и повторяют последнее состояние при reconnect по `clientId`; `WebSocketHandler` регистрирует/снимает соединение.
+- **Персистентность v3:** `GameSnapshot` = `Values` + `Config` + `Queue` (`PersistedQueue`: `Commands` map UUID → `PersistedCommand {Id, Command, ObjectId, Args, Commands}`, `Queue` — порядок UUID; макросы получают дочерние UUID-ссылки). `GameStatePersistence.Capture/Restore` используются Save/Load и переносом; config восстанавливается в пересозданном scope через `LoadConfiguration`; v1/v2 читаются (v2 `Pending` переигрывается), v3 — текущая версия; окно доставки: сообщения после `Save`/`CloseForShutdown` в снимок не попадают.
+- **Перенос игры:** `GameMigrationService` — выделенный worker-поток (`BlockingCollection<Action>`), `MigrateAsync` делает stop-serialize-transfer-start (снимок v3 → `Dispose` источника → `Restore` в целевом persistence), `Post` маршрутизирует сообщения через тот же поток целевому интерпретатору; устаревшие `Step` отклоняются; варианты hot/stop-the-world — в ADR.
+- **2PC:** макросы в scope игры используют `TwoPhaseCommitCommand` с `Game.Journal` (fallback на `TransactionalCommand` вне игры); журнал in-memory.
+- **Тесты:** 246, 100% line/branch/method; новые файлы `GameRuntimeTests`, `ConnectionHubTests`, `GameMigrationTests`, `GamePersistenceV3Tests`, `TestGameStepCoordinator`, `RecordingResponsePublisher`.
 
 ## Известные ограничения (полезно для задач этапа 3)
 

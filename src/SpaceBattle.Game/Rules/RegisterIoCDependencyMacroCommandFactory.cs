@@ -16,7 +16,15 @@ public class RegisterIoCDependencyMacroCommandFactory : ICommand
 
                 if (args.Length > 1 && args[1] is IGameItem item)
                 {
-                    return new TransactionalCommand(macro, item);
+                    try
+                    {
+                        var journal = Ioc.Resolve<TransactionJournal>("Game.Journal");
+                        return new TwoPhaseCommitCommand(macro, "macro", journal, item);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        return new TransactionalCommand(macro, item);
+                    }
                 }
 
                 return macro;

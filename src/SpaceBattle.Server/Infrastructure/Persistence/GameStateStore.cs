@@ -5,11 +5,12 @@ namespace SpaceBattle.Server.Infrastructure.Persistence;
 
 public class GameStateStore
 {
-    private const int CurrentVersion = 2;
+    private const int CurrentVersion = 3;
 
     private static readonly JsonSerializerOptions SaveOptions = new()
     {
         Converters = { new UndefinedSafeJsonElementConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     public void Save(string path, IEnumerable<GameSnapshot> games)
@@ -56,10 +57,10 @@ public class GameStateStore
 
         var version = versionElement.GetInt32();
 
-        if (version is not (1 or 2))
+        if (version is not (1 or 2 or 3))
         {
             throw new InvalidOperationException(
-                $"Game state version {version} is not supported: this build supports versions 1 and 2.");
+                $"Game state version {version} is not supported: this build supports versions 1, 2 and 3.");
         }
 
         root.TryGetProperty("Games", out var gamesElement);

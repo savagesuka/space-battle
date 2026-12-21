@@ -73,4 +73,31 @@ public class GameTests
         game.Dispose();
         game.Dispose();
     }
+
+    [Fact]
+    public void Game_WithoutScheduler_ExposesJournalAndConfiguration_AndDoesNotConsumeQueue()
+    {
+        var game = new SpaceBattle.Server.Application.Game("g1", new GameItem(), new IocScope(), startScheduler: false);
+
+        Assert.False(game.IsDisposed);
+        Assert.Same(game.Journal, game.Scope.Resolve("Game.Journal", Array.Empty<object>()));
+
+        game.Configure("Custom.Value", 42);
+        Assert.Equal(42, game.Scope.Resolve("Custom.Value", Array.Empty<object>()));
+        var snapshot = game.ConfigurationSnapshot();
+        Assert.Equal(42, snapshot["Custom.Value"]);
+
+        var other = new SpaceBattle.Server.Application.Game("g2", new GameItem(), new IocScope(), startScheduler: false);
+        other.LoadConfiguration(snapshot);
+        Assert.Equal(42, other.Scope.Resolve("Custom.Value", Array.Empty<object>()));
+
+        var executed = false;
+        game.Queue.Receive(new ActionCommand(() => executed = true));
+        Assert.Equal(1, game.Queue.Count);
+        Assert.False(executed);
+
+        game.Dispose();
+        other.Dispose();
+        Assert.True(game.IsDisposed);
+    }
 }

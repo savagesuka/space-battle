@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceBattle.Core;
+using SpaceBattle.Game;
+using SpaceBattle.Game.Rules;
 using SpaceBattle.Server.Application;
 using SpaceBattle.Server.Application.Serialization;
 using SpaceBattle.Server.Infrastructure.Persistence;
@@ -40,7 +42,8 @@ public static class WebSocketEndpoint
         {
             socket = await context.WebSockets.AcceptWebSocketAsync();
             var interpreter = context.RequestServices.GetRequiredService<CommandMessageInterpreter>();
-            var handler = new WebSocketHandler(socket, interpreter);
+            var hub = context.RequestServices.GetService<ConnectionHub>();
+            var handler = new WebSocketHandler(socket, interpreter, hub, clientId);
             await handler.RunAsync(context.RequestAborted);
         }
         finally
@@ -60,12 +63,25 @@ public static class WebSocketServerHost
         var builder = WebApplication.CreateBuilder(args ?? System.Array.Empty<string>());
 
         var rootScope = Ioc.Resolve<IocScope>("Scopes.Current");
-        var manager = new GameManager(rootScope);
-        var interpreter = new CommandMessageInterpreter(manager, new IocCommandResolver());
+        new RegisterIoCDependencyAdapterFactory(typeof(IMovingObject)).Execute();
+        new RegisterIoCDependencyAdapterFactory(typeof(IRotatingObject)).Execute();
+        new RegisterIoCDependencyAdapterFactory(typeof(IFuelPowered)).Execute();
+        new RegisterIoCDependencyGameProperties().Execute();
+        new RegisterIoCDependencyGameCommands().Execute();
+        new RegisterIoCDependencyMacroCommandFactory().Execute();
+        new RegisterIoCDependencyActionsStart().Execute();
+        new RegisterIoCDependencyActionsStop().Execute();
+        var manager = new GameManager(rootScope, startPerGameSchedulers: false);
+        var hub = new ConnectionHub();
+        var broadcaster = new ConnectionHubGameStateBroadcaster(hub);
+        var runtime = new GameRuntime(manager, broadcaster);
+        var interpreter = new CommandMessageInterpreter(manager, new IocCommandResolver(), runtime);
         var persistence = new GameStatePersistence(manager, new GameStateStore(), statePath ?? DefaultStatePath, interpreter);
 
         builder.Services.AddSingleton(interpreter);
         builder.Services.AddSingleton(new ConnectionRegistry());
+        builder.Services.AddSingleton(hub);
+        builder.Services.AddSingleton(runtime);
 
         var app = builder.Build();
         persistence.Attach(app.Lifetime);
